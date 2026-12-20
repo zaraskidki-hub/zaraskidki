@@ -84,7 +84,7 @@ $('basket').innerHTML=rows+(lines.length?'<section><h2>Итого · '+total+'</
 if(!lines.length)return;
 const updateDraft=()=>{
 delivery=$('delivery').value;
-const draft=['Здравствуйте! Хочу оформить заказ:',...lines,'Итого: '+total,'Получение: '+delivery].join('\\n');
+const draft=['Здравствуйте! Хочу оформить заказ:',...lines,'Итого: '+total,'Получение: '+delivery].join('\n');
 $('basket').querySelector('textarea').value=draft;
 const base='https://t.me/iStore_Crimea',link=base+'?text='+encodeURIComponent(draft);
 $('checkout').href=link.length<2000?link:base;

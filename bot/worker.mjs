@@ -13,7 +13,7 @@ export default {
     if(path==='/orders')return orders(request,env).catch(()=>reply('Не удалось обработать заявку.',503));
     if(path==='/ready' && request.method==='GET'){
       if(!botToken(env))return Response.json({ready:false,stage:'runtime-secret'},{headers});
-      const cache=caches.default, key=new Request(new URL('/ready-v5',request.url));
+      const cache=caches.default, key=new Request(new URL('/ready-v6',request.url));
       const hit=await cache.match(key);if(hit)return hit;
       let ready=false,stage='storage';
       try{
@@ -27,7 +27,7 @@ export default {
             ready=!!await owner(env);
           }
         }
-      }catch(e){if(stage==='bot')stage=[401,404].includes(e.code)?'token-rejected':e.code===429?'retry-later':e.name==='AbortError'?'timeout':'network-error'}
+      }catch(e){if(stage==='bot')stage=[401,404].includes(e.code)?'token-rejected':e.code===429?'retry-later':e.name==='AbortError'?'timeout':e.code>=300&&e.code<600?'http-'+e.code:'connection-failed'}
       const res=Response.json(ready?{ready}:{ready,stage},{headers:{...headers,'Cache-Control':'public,max-age=20'}});
       await cache.put(key,res.clone());return res;
     }
@@ -68,7 +68,7 @@ async function api(env,method,data={}){
  const controller=new AbortController();
  const timer=setTimeout(()=>controller.abort(),10000);
  try{
- const r=await fetch('https://api.telegram.org/bot'+botToken(env)+'/'+method,{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:controller.signal});
+ const r=await fetch('https://api.telegram.org/bot'+botToken(env)+'/'+method,{method:'POST',redirect:'manual',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:controller.signal});
  if(!r.ok)throw Object.assign(Error('Telegram'),{code:r.status});
  const j=await r.json();
  if(!j.ok)throw Object.assign(Error('Telegram'),{code:j.error_code});

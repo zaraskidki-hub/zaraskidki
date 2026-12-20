@@ -13,12 +13,13 @@ export default {
     if(path==='/orders')return orders(request,env).catch(()=>reply('Не удалось обработать заявку.',503));
     if(path==='/ready' && request.method==='GET'){
       if(!botToken(env))return Response.json({ready:false,stage:'runtime-secret'},{headers});
-      const cache=caches.default, key=new Request(new URL('/ready-v4',request.url));
+      const cache=caches.default, key=new Request(new URL('/ready-v5',request.url));
       const hit=await cache.match(key);if(hit)return hit;
       let ready=false,stage='storage';
       try{
         if(env.ORDERS){
           stage='bot';
+          if(!/^\d+:[\w-]+$/.test(botToken(env)))return Response.json({ready:false,stage:'token-format'},{headers});
           const me=await api(env,'getMe');
           stage='wrong-bot';
           if(me.username.toLowerCase()==='istore82shopbot'){
@@ -26,7 +27,7 @@ export default {
             ready=!!await owner(env);
           }
         }
-      }catch(e){if(stage==='bot')stage=[401,404].includes(e.code)?'token-rejected':'telegram-unavailable'}
+      }catch(e){if(stage==='bot')stage=[401,404].includes(e.code)?'token-rejected':e.code===429?'retry-later':e.name==='AbortError'?'timeout':'network-error'}
       const res=Response.json(ready?{ready}:{ready,stage},{headers:{...headers,'Cache-Control':'public,max-age=20'}});
       await cache.put(key,res.clone());return res;
     }
@@ -64,10 +65,15 @@ async function auth(raw,token){
  }catch{}
 }
 async function api(env,method,data={}){
- const r=await fetch('https://api.telegram.org/bot'+botToken(env)+'/'+method,{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(8000)});
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),10000);
+ try{
+ const r=await fetch('https://api.telegram.org/bot'+botToken(env)+'/'+method,{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:controller.signal});
+ if(!r.ok)throw Object.assign(Error('Telegram'),{code:r.status});
  const j=await r.json();
  if(!j.ok)throw Object.assign(Error('Telegram'),{code:j.error_code});
  return j.result;
+ }finally{clearTimeout(timer)}
 }
 async function owner(env){
  const admins=await api(env,'getChatAdministrators',{chat_id:'@istorecrimea'});
@@ -88,7 +94,7 @@ async function orders(req,env){
 }
 async function summary(d){
  if(!Array.isArray(d.items)||!d.items.length||d.items.length>12||new Set(d.items).size!==d.items.length||!['Самовывоз','Доставка'].includes(d.delivery)||!/^\+?\d{10,15}$/.test(d.phone))return;
- const html=await (await fetch(origin+'/catalog.html',{cache:'no-store',signal:AbortSignal.timeout(8000)})).text();
+ const html=await (await fetch(origin+'/catalog.html',{cache:'no-store'})).text();
  const products=JSON.parse(html.match(/<script id="store-products" type="application\/json">([\s\S]*?)<\/script>/)[1]);
  let lo=0,hi=0,lines=[];
  for(const k of d.items){

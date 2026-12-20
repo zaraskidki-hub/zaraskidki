@@ -21,7 +21,7 @@ jobs:
       - name: Проверить бота и права канала
         env:
           TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.TELEGRA_BOT_TOKEN }}
-          MODE: ${{ inputs.mode || 'welcome' }}
+          MODE: ${{ inputs.mode || 'check' }}
         run: |
           python3 - <<'PY'
           import json, os, urllib.request, sys
@@ -44,14 +44,6 @@ jobs:
           if not member.get("can_post_messages"):
               sys.exit("Нет права отправки публикаций")
           print("Бот и право публикации проверены")
-          if os.environ['MODE']=="welcome":
-              greeting="Добро пожаловать в АЙСТОР! 👋\n\nНажмите «Магазин», чтобы посмотреть цены и наличие техники, задать вопрос менеджеру или записаться на ремонт.\n\nДля записи укажите модель устройства, что случилось и удобное время. Менеджер подтвердит запись в личном чате."
-              for lang in ("","ru"):
-                  call("setMyDescription",description=greeting,language_code=lang)
-                  if call("getMyDescription",language_code=lang)["description"]!=greeting:
-                      sys.exit("Описание не совпало")
-              print("Welcome verified")
-              print("Webhook active:",bool(call("getWebhookInfo").get("url")))
           if os.environ['MODE']=="publish":
               post=call("sendMessage",chat_id=channel,disable_notification=True,
                   text="🎉 Теперь АЙСТОР прямо в Telegram!\n\n📱 Актуальные цены и наличие\n🔍 Удобный поиск техники\n❤️ Избранное\n🛒 Корзина\n\nВыбирайте технику, не выходя из Telegram!",

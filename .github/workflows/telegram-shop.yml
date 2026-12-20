@@ -21,7 +21,7 @@ jobs:
       - name: Проверить бота и права канала
         env:
           TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.TELEGRA_BOT_TOKEN }}
-          MODE: ${{ (github.event_name == 'push' && github.event.head_commit.message == 'Опубликовать согласованный анонс АЙСТОР один раз [shop-3618]' && github.run_attempt == '1' && 'publish') || inputs.mode || 'check' }}
+          MODE: ${{ inputs.mode || 'check' }}
         run: |
           python3 - <<'PY'
           import json, os, urllib.request, sys

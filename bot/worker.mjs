@@ -1,4 +1,4 @@
-const botToken=env=>env.TELEGRAM_BOT_TOKEN?.trim() || env.TELEGRA_BOT_TOKEN?.trim();
+const botToken=env=>env.TELEGRAM_BOT_TOKEN?.trim() || env.TELEGRAM_TOKEN_BOT?.trim() || env.TELEGRA_BOT_TOKEN?.trim();
 const manager = text => 'https://t.me/iStore_Crimea?text=' + encodeURIComponent(text);
 const buttons = [
   [{ text:'🛍 Открыть магазин', web_app:{ url:'https://istore82.ru/app/' } }],

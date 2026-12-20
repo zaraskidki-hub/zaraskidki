@@ -1,0 +1,9 @@
+{
+  "name": "istore82-shop",
+  "main": "worker.mjs",
+  "compatibility_date": "2025-09-01",
+  "workers_dev": true,
+  "observability": {
+    "enabled": false
+  }
+}

@@ -219,6 +219,6 @@ products=JSON.parse(data[1]).sort((a,b)=>rank(a)-rank(b));loaded=true;render();
 const params=new URLSearchParams(location.search);
 const code=params.get('tgWebAppStartParam')||window.Telegram?.WebApp?.initDataUnsafe?.start_param||params.get('product');
 const index=products.findIndex(p=>productCode(p)===code);
-if(index>=0)detail(index);else if(code?.startsWith('p_'))$('summary').textContent='Товар больше не найден. Посмотрите другие модели.'
+if(params.get('section')==='trade')trade();else if(index>=0)detail(index);else if(code?.startsWith('p_'))$('summary').textContent='Товар больше не найден. Посмотрите другие модели.'
 }).catch(()=>{$('summary').innerHTML='<a href="/catalog.html">Открыть каталог на сайте ↗</a>'});
 </script></body></html>

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex"><title>АЙСТОР · Магазин</title>
+<script async src="https://telegram.org/js/telegram-web-app.js?65"></script>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#f5f5f7;color:#19191c;font:15px -apple-system,BlinkMacSystemFont,Arial,sans-serif;max-width:920px;padding:16px 14px 110px}
+button,input,select,textarea,a{font:inherit;color:inherit;border:0;border-radius:14px;padding:12px;background:white;min-width:0;cursor:pointer;text-decoration:none}
+header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{font-size:22px;letter-spacing:-1px;font-weight:900}header span{color:#df0916}header a{font-size:13px;letter-spacing:0;font-weight:500}
+h1{letter-spacing:-1.6px;font-size:34px;margin:24px 0 16px}input,textarea{width:100%;font-size:16px;cursor:text}
+#filters{display:flex;gap:6px;overflow:auto;padding:12px 0;scrollbar-width:none}#filters button{white-space:nowrap;font-size:14px}
+.active,.primary{background:#171719;color:white}#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(43%,188px),1fr));gap:10px}
+article,section{background:white;padding:14px;border-radius:22px;min-width:0}article{display:flex;flex-direction:column;position:relative}
+img,.photo{width:100%;height:130px;object-fit:contain;margin:18px 0 10px}.photo{display:grid;place-items:center;color:#777;font-size:13px}
+.heart{position:absolute;right:5px;top:4px;font-size:23px;padding:5px 10px;color:#dc101b}
+h2{font-size:16px;margin:4px 0 8px;letter-spacing:-.35px;overflow-wrap:anywhere}
+small,p{color:#64646c;line-height:1.4}small{display:block;margin-bottom:9px}article strong{margin-top:auto;font-size:15px}article .primary{margin-top:12px;font-size:14px}
+nav{position:fixed;bottom:0;left:0;right:0;max-width:920px;margin:auto;padding:10px 8px calc(10px + env(safe-area-inset-bottom));background:#fffffff5;border-top:1px solid #eee;z-index:2}
+nav button{font-size:13px;flex:auto;padding:13px 4px}
+dialog{width:min(96%,540px);max-height:88dvh;border:0;border-radius:24px;padding:18px;color:inherit}dialog::backdrop{background:#0006}
+.row{padding:10px 0;border-bottom:1px solid #eee;flex-wrap:wrap}.row button{background:#f2f2f5}.row b{font-size:14px}.row .primary{background:#171719}
+section{margin-bottom:12px}textarea{background:#f5f5f7;min-height:165px;margin:12px 0}button:disabled{color:#777;background:#eee}#summary{font-size:13px;margin:4px 0 14px}
+</style></head><body>
+<header><div>АЙ<span>СТОР</span></div><a href="/">На сайт ↗</a></header>
+<h1 id="title">Каталог</h1>
+<div id="tools"><input id="query" type="search" placeholder="Найти товар, цвет или объём" aria-label="Поиск"><div id="filters"></div><label><input type="checkbox" id="stock" style="width:auto"> Только в наличии</label></div>
+<p id="summary">Загружаем каталог…</p><main id="grid"></main><div id="basket"></div>
+<nav><button data-page="0" class="active">Каталог</button><button data-page="1">Избранное</button><button data-page="2">Корзина</button></nav>
+<dialog id="detail"></dialog>
+<script>
+document.addEventListener('error',e=>{if(e.target.tagName==='IMG'){let el=document.createElement('div');el.className='photo';el.textContent='Фото уточняется';e.target.replaceWith(el)}},true);
+const $=id=>document.getElementById(id),esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const money=n=>n.toLocaleString('ru-RU')+' ₽',bounds=v=>v.price.split('–').map(x=>Number(x.replace(/\D/g,'')));
+let products=[],page=0,cat='Все',fav=[],cart=[],loaded=false;
+try{[fav,cart]=JSON.parse(localStorage.getItem('istore-app-1'))||[[],[]]}catch{}
+const key=(p,v)=>JSON.stringify([p.name,v.name]);
+function save(){try{localStorage.setItem('istore-app-1',JSON.stringify([fav,cart]))}catch{}}
+const available=v=>v.status==='in';
+function render(){
+if(!loaded)return;
+$('title').textContent=['Каталог','Избранное','Корзина'][page];
+document.querySelectorAll('nav button').forEach((b,i)=>{b.classList.toggle('active',i===page);if(i===2)b.textContent='Корзина'+(cart.length?' · '+cart.length:'')});
+$('tools').hidden=page===2;$('basket').innerHTML='';$('grid').innerHTML='';
+if(page===2)return basket();
+$('filters').innerHTML=['Все',...new Set(products.map(p=>p.cat))].map(c=>'<button data-cat="'+esc(c)+'" class="'+(c===cat?'active':'')+'">'+esc(c)+'</button>').join('');
+const words=$('query').value.toLowerCase().trim().split(/\s+/);
+let count=0;
+$('grid').innerHTML=products.map((p,i)=>{
+if((page===1&&!fav.includes(p.name))||(cat!=='Все'&&cat!==p.cat))return '';
+const matches=p.variants.filter(v=>(!$('stock').checked||available(v))&&words.every(w=>[p.name,p.brand,p.cat,v.name].join(' ').toLowerCase().includes(w)));
+if(!matches.length)return '';
+count++;
+const prices=matches.filter(available).map(v=>bounds(v)[0]);
+const price=prices.length?(matches.length>1?'от '+money(Math.min(...prices)):matches[0].price):matches.some(v=>v.status==='road')?'В пути':'Нет в наличии';
+return '<article><button class="heart" aria-label="Избранное" aria-pressed="'+fav.includes(p.name)+'" data-fav="'+i+'">'+(fav.includes(p.name)?'♥':'♡')+'</button>'+(p.image?'<img loading="lazy" data-open="'+i+'" src="/'+esc(p.image)+'" alt="'+esc(p.name)+'">':'<div class="photo">Фото уточняется</div>')+'<h2>'+esc(p.name)+'</h2><small>'+esc(p.note)+'</small><strong>'+price+'</strong><button class="primary" data-open="'+i+'">Варианты</button></article>'
+}).join('');
+$('summary').textContent=count?'Найдено моделей · '+count:page===1&&!fav.length?'Нажмите ♡ на карточке товара, чтобы сохранить его здесь.':'Ничего не найдено. Измените фильтры.';
+}
+function detail(i){
+const p=products[i],d=$('detail');
+d.innerHTML='<div class="row"><h2>'+esc(p.name)+'</h2><button data-close>Закрыть</button></div>'+p.variants.map((v,j)=>{
+const added=cart.includes(key(p,v));
+return '<div class="row"><div>'+esc(v.name)+'<br><b>'+esc(available(v)?v.price:v.status==='road'?'В пути'+(v.price?' · '+v.price:''):'Нет в наличии')+'</b></div>'+(available(v)?'<button class="primary" data-add="'+i+','+j+'">'+(added?'К корзине':'Добавить')+'</button>':'')+'</div>'
+}).join('');
+if(!d.open)d.showModal();
+}
+function basket(){
+$('summary').textContent=cart.length?'По одной единице каждого выбранного варианта.':'Корзина пока пуста.';
+if(!cart.length)return;
+let lo=0,hi=0,lines=[];
+const rows=cart.map((k,i)=>{
+const [n,m]=JSON.parse(k),v=products.find(p=>p.name===n)?.variants.find(v=>v.name===m);
+if(v&&available(v)){let [a,b=a]=bounds(v);lo+=a;hi+=b;lines.push(n+' · '+m+' — '+v.price)}
+return '<section><h2>'+esc(n)+'</h2>'+esc(m)+'<div class="row"><b>'+esc(v&&available(v)?v.price:'Сейчас недоступно')+'</b><button data-remove="'+i+'">Убрать</button></div></section>'
+}).join('');
+const total=money(lo)+(hi!==lo?' – '+money(hi):'');
+$('basket').innerHTML=rows+(lines.length?'<section><h2>Итого · '+total+'</h2><p>Скопируйте заявку и отправьте продавцу. Цена и наличие подтверждаются при ответе. Недоступные позиции исключены.</p><textarea readonly aria-label="Текст заявки">'+esc(['Здравствуйте! Уточните, пожалуйста, наличие:',...lines,'Итого: '+total].join('\n'))+'</textarea><button class="primary" data-copy>Скопировать заявку</button></section>':'');
+}
+function go(n){page=n;cat='Все';$('query').value='';$('stock').checked=false;$('detail').close();render();window.scrollTo(0,0)}
+document.addEventListener('click',async e=>{
+let a=e.target.dataset;
+if('close'in a)return $('detail').close();
+if(!loaded)return;
+if('page'in a)return go(+a.page);
+if('cat'in a)cat=a.cat;
+else if('open'in a)return detail(+a.open);
+else if('fav'in a){let n=products[a.fav].name;fav=fav.includes(n)?fav.filter(x=>x!==n):[...fav,n]}
+else if('add'in a){let [i,j]=a.add.split(','),p=products[i],v=p.variants[j],k=key(p,v);if(!available(v))return;if(cart.includes(k))return go(2);cart.push(k);detail(i)}
+else if('remove'in a)cart.splice(+a.remove,1);
+else if('copy'in a){let t=document.querySelector('textarea');try{await navigator.clipboard.writeText(t.value);e.target.textContent='Скопировано'}catch{t.select();e.target.textContent='Скопируйте выделенный текст'}return}
+else return;
+save();render();
+});
+$('query').oninput=render;$('stock').onchange=render;
+window.addEventListener('load',()=>{window.Telegram?.WebApp?.ready();window.Telegram?.WebApp?.expand()});
+fetch('/catalog.html',{cache:'no-cache'}).then(r=>r.text()).then(html=>{
+const data=html.match(/<script id="store-products" type="application\/json">([\s\S]*?)<\/script>/);
+products=JSON.parse(data[1]);loaded=true;render()
+}).catch(()=>{$('summary').innerHTML='<a href="/catalog.html">Открыть каталог на сайте ↗</a>'});
+</script></body></html>

@@ -13,18 +13,20 @@ export default {
     if(path==='/orders')return orders(request,env).catch(()=>reply('Не удалось обработать заявку.',503));
     if(path==='/ready' && request.method==='GET'){
       if(!botToken(env))return Response.json({ready:false,stage:'runtime-secret'},{headers});
-      const cache=caches.default, key=new Request(new URL('/ready-v3',request.url));
+      const cache=caches.default, key=new Request(new URL('/ready-v4',request.url));
       const hit=await cache.match(key);if(hit)return hit;
       let ready=false,stage='storage';
       try{
         if(env.ORDERS){
           stage='bot';
-          if((await api(env,'getMe')).username.toLowerCase()==='istore82shopbot'){
+          const me=await api(env,'getMe');
+          stage='wrong-bot';
+          if(me.username.toLowerCase()==='istore82shopbot'){
             stage='recipient';
             ready=!!await owner(env);
           }
         }
-      }catch{}
+      }catch(e){if(stage==='bot')stage=[401,404].includes(e.code)?'token-rejected':'telegram-unavailable'}
       const res=Response.json(ready?{ready}:{ready,stage},{headers:{...headers,'Cache-Control':'public,max-age=20'}});
       await cache.put(key,res.clone());return res;
     }
@@ -64,7 +66,7 @@ async function auth(raw,token){
 async function api(env,method,data={}){
  const r=await fetch('https://api.telegram.org/bot'+botToken(env)+'/'+method,{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(8000)});
  const j=await r.json();
- if(!j.ok)throw Error('Telegram');
+ if(!j.ok)throw Object.assign(Error('Telegram'),{code:j.error_code});
  return j.result;
 }
 async function owner(env){

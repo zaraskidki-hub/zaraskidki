@@ -1,5 +1,3 @@
-// Telegram executes the JSON method only when it receives this webhook response.
-// No token, outgoing requests, update storage or logging required.
 const manager = text => 'https://t.me/iStore_Crimea?text=' + encodeURIComponent(text);
 const buttons = [
   [{ text:'🛍 Открыть магазин', web_app:{ url:'https://istore82.ru/app/' } }],
@@ -9,8 +7,18 @@ const buttons = [
   [{ text:'📢 Наш канал', url:'https://t.me/istorecrimea' }]
 ];
 export default {
-  async fetch(request) {
+  async fetch(request,env) {
     const path = new URL(request.url).pathname;
+    if(path==='/orders')return orders(request,env).catch(()=>reply('Не удалось обработать заявку.',503));
+    if(path==='/ready' && request.method==='GET'){
+      if(!env.TELEGRAM_BOT_TOKEN)return Response.json({ready:false},{headers});
+      const cache=caches.default, key=new Request(new URL('/ready',request.url));
+      const hit=await cache.match(key);if(hit)return hit;
+      let ready=false;
+      try{ready=!!env.ORDERS && (await api(env,'getMe')).username.toLowerCase()==='istore82shopbot' && !!await owner(env)}catch{}
+      const res=Response.json({ready},{headers:{...headers,'Cache-Control':'public,max-age=60'}});
+      await cache.put(key,res.clone());return res;
+    }
     if (path === '/health' && request.method === 'GET') return Response.json({service:'Istore82ShopBot',version:1});
     if (path !== '/telegram' || request.method !== 'POST') return new Response(null,{status:404});
     const update = await request.json().catch(()=>null);
@@ -26,3 +34,118 @@ export default {
     });
   }
 };
+
+const origin='https://istore82.ru';
+const headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'Content-Type','Access-Control-Allow-Methods':'POST, OPTIONS','Cache-Control':'no-store'};
+const reply=(message,status=200)=>Response.json({message},{status,headers});
+const enc=new TextEncoder();
+async function auth(raw,token){
+ try{
+ const p=new URLSearchParams(raw),hash=p.get('hash');
+ if(!/^[a-f0-9]{64}$/.test(hash)||new Set(p.keys()).size!==[...p].length)return;
+ p.delete('hash');p.sort();
+ const key=b=>crypto.subtle.importKey('raw',b,{name:'HMAC',hash:'SHA-256'},false,['sign','verify']);
+ const secret=await crypto.subtle.sign('HMAC',await key(enc.encode('WebAppData')),enc.encode(token));
+ const check=[...p].map(([k,v])=>k+'='+v).join('\n');
+ if(!await crypto.subtle.verify('HMAC',await key(secret),Uint8Array.from(hash.match(/../g),x=>parseInt(x,16)),enc.encode(check)))return;
+ const age=Date.now()/1000-Number(p.get('auth_date')),u=JSON.parse(p.get('user'));
+ if(age>=-30&&age<3600&&Number.isSafeInteger(u.id)&&u.id>0&&!u.is_bot)return u;
+ }catch{}
+}
+async function api(env,method,data={}){
+ const r=await fetch('https://api.telegram.org/bot'+env.TELEGRAM_BOT_TOKEN+'/'+method,{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(8000)});
+ const j=await r.json();
+ if(!j.ok)throw Error('Telegram');
+ return j.result;
+}
+async function owner(env){
+ const admins=await api(env,'getChatAdministrators',{chat_id:'@istorecrimea'});
+ const u=admins.find(a=>a.status==='creator')?.user;
+ if(u?.username?.toLowerCase()!=='istore_crimea'||!Number.isSafeInteger(u.id))throw Error('Owner');
+ return u.id;
+}
+async function orders(req,env){
+ if(req.method==='OPTIONS')return new Response(null,{headers});
+ if(req.method!=='POST'||req.headers.get('Origin')!==origin)return reply('Доступ закрыт',403);
+ if(!env.ORDERS||!env.TELEGRAM_BOT_TOKEN)return reply('Оформление через бота пока недоступно.',503);
+ const body=await req.text();
+ if(body.length>16000)return reply('Слишком большая заявка',400);
+ const d=JSON.parse(body),u=await auth(d.init,env.TELEGRAM_BOT_TOKEN);
+ if(!u)return reply('Откройте магазин заново через Telegram.',401);
+ if(!/^[a-f0-9-]{36}$/.test(d.id))return reply('Ошибка номера',400);
+ return env.ORDERS.get(env.ORDERS.idFromName('shop')).fetch(new Request('https://internal/',{method:'POST',body:JSON.stringify({...d,init:undefined,u})}));
+}
+async function summary(d){
+ if(!Array.isArray(d.items)||!d.items.length||d.items.length>12||new Set(d.items).size!==d.items.length||!['Самовывоз','Доставка'].includes(d.delivery)||!/^\+?\d{10,15}$/.test(d.phone))return;
+ const html=await (await fetch(origin+'/catalog.html',{cache:'no-store',signal:AbortSignal.timeout(8000)})).text();
+ const products=JSON.parse(html.match(/<script id="store-products" type="application\/json">([\s\S]*?)<\/script>/)[1]);
+ let lo=0,hi=0,lines=[];
+ for(const k of d.items){
+ const [n,m,price]=JSON.parse(k);
+ const v=products.find(p=>p.name===n)?.variants.find(x=>x.name===m);
+ if(!v||v.status!=='in'||price!==v.price||JSON.stringify([n,m,price])!==k)return;
+ const [a,b=a]=price.split('–').map(x=>Number(x.replace(/\D/g,'')));
+ if(!a||!b)return;
+ lo+=a;hi+=b;lines.push(n+' · '+m+' — '+price);
+ }
+ const money=x=>x.toLocaleString('ru-RU')+' ₽';
+ return lines.join('\n')+'\nИтого: '+money(lo)+(hi!==lo?' – '+money(hi):'')+'\n'+d.delivery+' · без стоимости доставки';
+}
+const status={accept:'принят',cancel:'отменён'};
+export class Orders {
+ constructor(ctx,env){this.s=ctx.storage;this.env=env;this.tail=Promise.resolve()}
+ fetch(req){
+ const result=this.tail.then(async()=>this.handle(await req.json())).catch(()=>reply('Не удалось подтвердить отправку. Проверьте чат с ботом или свяжитесь с менеджером.',503));
+ this.tail=result.then(()=>{});return result;
+ }
+ async handle(d){
+ const s=this.s,env=this.env,u=d.u,k='o:'+d.id;
+ const old=await s.get(k);
+ const send=(chat_id,text,extra={})=>api(env,'sendMessage',{chat_id,text,...extra});
+ if(['accept','cancel'].includes(d.action)){
+ if(!old||old.manager!==u.id||await owner(env)!==u.id)return reply('Нет доступа к заказу.',403);
+ if(old.state&&old.state!==d.action)return reply('Заказ уже '+status[old.state]+'.',409);
+ old.state=d.action;
+ await s.put(k,old);
+ const text='Заказ №'+old.num+' '+status[old.state]+'.';
+ if(!old.notified){
+ try{await send(old.buyer,text);old.notified=true;await s.put(k,old)}
+ catch{return reply(text+' Не удалось уведомить клиента. Напишите ему лично.',502)}
+ }
+ await api(env,'editMessageReplyMarkup',{chat_id:u.id,message_id:old.mid,reply_markup:{inline_keyboard:[[{text:text,web_app:{url:origin+'/app/?action='+old.state+'&id='+d.id}}],...old.contact]}}).catch(()=>{});
+ return reply(text+' Клиент уведомлён.');
+ }
+ if(d.action!=='order')return reply('Ошибка действия',400);
+ if(old)return old.buyer===u.id?reply('Заказ №'+old.num+' уже зарегистрирован.'):reply('Ошибка номера',409);
+ const now=Date.now(),rate='r:'+u.id;
+ if(now-(await s.get(rate)||0)<30000)return reply('Подождите 30 секунд перед новой заявкой.',429);
+ const details=await summary(d);
+ if(!details)return reply('Проверьте телефон и обновите корзину. В одном заказе до 12 доступных позиций.',409);
+ const manager=await owner(env);
+ const num=(await s.get('last')||1000)+1;
+ await s.put({last:num,[rate]:now});
+ if(!await s.getAlarm())await s.setAlarm(now+86400000);
+ const button=(text,action)=>({text,web_app:{url:origin+'/app/?action='+action+'&id='+d.id+'&num='+num}});
+ const contact=[[{text:'💬 Написать клиенту',url:u.username?'https://t.me/'+u.username:'tg://user?id='+u.id}]];
+ const text='📦 Новый заказ №'+num+'\n\n'+details+'\n\n👤 '+String(u.first_name).replace(/[\r\n]/g,' ').slice(0,64)+'\n📞 '+d.phone;
+ const controls=[ [button('✅ Принять заказ','accept')],...contact,[button('❌ Отменить заказ','cancel')] ];
+ const result=await send(manager,text,{reply_markup:{inline_keyboard:controls}});
+ await s.put(k,{manager,buyer:u.id,num,mid:result.message_id,contact,now});
+ const note='Заявка №'+num+' передана менеджеру. Дождитесь подтверждения.';
+ try{await send(u.id,note+'\n\n'+details);return reply(note)}
+ catch{return reply(note+' Чтобы получать уведомления, нажмите /start в чате с ботом.')}
+ }
+ async alarm(){
+ const now=Date.now();
+ let cursor;
+ do{
+ const batch=await this.s.list({limit:500,...(cursor?{startAfter:cursor}:{})});
+ const expired=[];
+ for(const [k,v] of batch){cursor=k;if((k.startsWith('o:')&&now-v.now>30*86400000)||(k.startsWith('r:')&&now-v>86400000))expired.push(k)}
+ if(expired.length)await this.s.delete(expired);
+ if(batch.size<500)break;
+ }while(cursor);
+ await this.s.setAlarm(now+86400000);
+ }
+}
+

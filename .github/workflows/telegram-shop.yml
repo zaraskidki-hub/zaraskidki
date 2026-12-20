@@ -1,5 +1,8 @@
 name: Telegram Shop
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/telegram-shop.yml']
   workflow_dispatch:
     inputs:
       mode:
@@ -17,8 +20,8 @@ jobs:
     steps:
       - name: Проверить бота и права канала
         env:
-          TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          MODE: ${{ inputs.mode }}
+          TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.TELEGRA_BOT_TOKEN }}
+          MODE: ${{ inputs.mode || 'check' }}
         run: |
           python3 - <<'PY'
           import json, os, urllib.request, sys

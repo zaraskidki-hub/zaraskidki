@@ -1,3 +1,4 @@
+const botToken=env=>env.TELEGRAM_BOT_TOKEN?.trim() || env.TELEGRA_BOT_TOKEN?.trim();
 const manager = text => 'https://t.me/iStore_Crimea?text=' + encodeURIComponent(text);
 const buttons = [
   [{ text:'🛍 Открыть магазин', web_app:{ url:'https://istore82.ru/app/' } }],
@@ -11,8 +12,8 @@ export default {
     const path = new URL(request.url).pathname;
     if(path==='/orders')return orders(request,env).catch(()=>reply('Не удалось обработать заявку.',503));
     if(path==='/ready' && request.method==='GET'){
-      if(!env.TELEGRAM_BOT_TOKEN)return Response.json({ready:false,stage:'configuration'},{headers});
-      const cache=caches.default, key=new Request(new URL('/ready-v2',request.url));
+      if(!botToken(env))return Response.json({ready:false,stage:'runtime-secret'},{headers});
+      const cache=caches.default, key=new Request(new URL('/ready-v3',request.url));
       const hit=await cache.match(key);if(hit)return hit;
       let ready=false,stage='storage';
       try{
@@ -61,7 +62,7 @@ async function auth(raw,token){
  }catch{}
 }
 async function api(env,method,data={}){
- const r=await fetch('https://api.telegram.org/bot'+env.TELEGRAM_BOT_TOKEN.trim()+'/'+method,{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(8000)});
+ const r=await fetch('https://api.telegram.org/bot'+botToken(env)+'/'+method,{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(8000)});
  const j=await r.json();
  if(!j.ok)throw Error('Telegram');
  return j.result;
@@ -75,10 +76,10 @@ async function owner(env){
 async function orders(req,env){
  if(req.method==='OPTIONS')return new Response(null,{headers});
  if(req.method!=='POST'||req.headers.get('Origin')!==origin)return reply('Доступ закрыт',403);
- if(!env.ORDERS||!env.TELEGRAM_BOT_TOKEN)return reply('Оформление через бота пока недоступно.',503);
+ if(!env.ORDERS||!botToken(env))return reply('Оформление через бота пока недоступно.',503);
  const body=await req.text();
  if(body.length>16000)return reply('Слишком большая заявка',400);
- const d=JSON.parse(body),u=await auth(d.init,env.TELEGRAM_BOT_TOKEN.trim());
+ const d=JSON.parse(body),u=await auth(d.init,botToken(env));
  if(!u)return reply('Откройте магазин заново через Telegram.',401);
  if(!/^[a-f0-9-]{36}$/.test(d.id))return reply('Ошибка номера',400);
  return env.ORDERS.get(env.ORDERS.idFromName('shop')).fetch(new Request('https://internal/',{method:'POST',body:JSON.stringify({...d,init:undefined,u})}));

@@ -69,6 +69,7 @@ return '<div class="row"><div>'+esc(v.name)+'<br><b>'+esc(available(v)?v.price:v
 }).join('');
 if(!d.open)d.showModal();
 }
+let delivery='Самовывоз';
 function basket(){
 $('summary').textContent=cart.length?'По одной единице каждого выбранного варианта.':'Корзина пока пуста.';
 if(!cart.length)return;
@@ -79,7 +80,19 @@ if(v&&available(v)){let [a,b=a]=bounds(v);lo+=a;hi+=b;lines.push(n+' · '+m+' �
 return '<section><h2>'+esc(n)+'</h2>'+esc(m)+'<div class="row"><b>'+esc(v&&available(v)?v.price:'Сейчас недоступно')+'</b><button data-remove="'+i+'">Убрать</button></div></section>'
 }).join('');
 const total=money(lo)+(hi!==lo?' – '+money(hi):'');
-$('basket').innerHTML=rows+(lines.length?'<section><h2>Итого · '+total+'</h2><p>Скопируйте заявку и отправьте продавцу. Цена и наличие подтверждаются при ответе. Недоступные позиции исключены.</p><textarea readonly aria-label="Текст заявки">'+esc(['Здравствуйте! Уточните, пожалуйста, наличие:',...lines,'Итого: '+total].join('\n'))+'</textarea><button class="primary" data-copy>Скопировать заявку</button></section>':'');
+$('basket').innerHTML=rows+(lines.length?'<section><h2>Итого · '+total+'</h2><label>Получение <select id="delivery"><option>Самовывоз</option><option>Доставка</option></select></label><p>Цена и наличие уточняются. Доставка в сумму не входит. Недоступные позиции исключены.</p><textarea readonly aria-label="Текст заявки"></textarea><a id="checkout" style="display:block;text-align:center" class="primary" data-channel target="_blank" rel="noopener noreferrer">Оформить в Telegram ↗</a><p id="hint"></p><button style="background:#eee" data-copy>Скопировать заявку</button></section>':'');
+if(!lines.length)return;
+const updateDraft=()=>{
+delivery=$('delivery').value;
+const draft=['Здравствуйте! Хочу оформить заказ:',...lines,'Итого: '+total,'Получение: '+delivery].join('\\n');
+$('basket').querySelector('textarea').value=draft;
+const base='https://t.me/iStore_Crimea',link=base+'?text='+encodeURIComponent(draft);
+$('checkout').href=link.length<2000?link:base;
+$('hint').textContent=(link.length<2000?'Проверьте заявку и нажмите «Отправить» в чате @iStore_Crimea. Если текст не появился, скопируйте заявку и вставьте её в чат.':'Сначала скопируйте заявку, затем вставьте её в чат @iStore_Crimea и отправьте.')+' Контакты можно добавить в личном сообщении.';
+};
+$('delivery').value=delivery;
+$('delivery').onchange=updateDraft;
+updateDraft();
 }
 function go(n){page=n;cat='Все';$('query').value='';$('stock').checked=false;$('detail').close();render();window.scrollTo(0,0)}
 document.addEventListener('click',async e=>{

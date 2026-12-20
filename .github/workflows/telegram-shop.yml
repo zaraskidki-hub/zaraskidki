@@ -21,7 +21,7 @@ jobs:
       - name: Проверить бота и права канала
         env:
           TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.TELEGRA_BOT_TOKEN }}
-          MODE: ${{ inputs.mode || 'check' }}
+          MODE: ${{ (github.event_name == 'push' && github.event.head_commit.message == 'Опубликовать согласованный анонс АЙСТОР один раз [shop-3618]' && github.run_attempt == '1' && 'publish') || inputs.mode || 'check' }}
         run: |
           python3 - <<'PY'
           import json, os, urllib.request, sys
@@ -46,7 +46,7 @@ jobs:
           print("Бот и право публикации проверены")
           if os.environ['MODE']=="publish":
               post=call("sendMessage",chat_id=channel,disable_notification=True,
-                  text="🛍 Магазин АЙСТОР теперь в Telegram!\n\nВыбирайте технику, проверяйте цены и наличие, сохраняйте понравившиеся модели в избранное.",
-                  reply_markup={"inline_keyboard":[[{"text":"Открыть магазин","url":"https://t.me/Istore82ShopBot?startapp"}]]})
+                  text="🎉 Теперь АЙСТОР прямо в Telegram!\n\n📱 Актуальные цены и наличие\n🔍 Удобный поиск техники\n❤️ Избранное\n🛒 Корзина\n\nВыбирайте технику, не выходя из Telegram!",
+                  reply_markup={"inline_keyboard":[[{"text":"🛍 Открыть магазин","url":"https://t.me/Istore82ShopBot?startapp"}]]})
               print("https://t.me/istorecrimea/"+str(post["message_id"]))
           PY

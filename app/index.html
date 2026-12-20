@@ -9,7 +9,7 @@ button,input,select,textarea,a{font:inherit;color:inherit;border:0;border-radius
 header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
 header{font-size:22px;letter-spacing:-1px;font-weight:900}header span{color:#df0916}header a{font-size:13px;letter-spacing:0;font-weight:500}
 h1{letter-spacing:-1.6px;font-size:34px;margin:24px 0 16px}input,textarea{width:100%;font-size:16px;cursor:text}
-#filters{display:flex;gap:6px;overflow:auto;padding:12px 0;scrollbar-width:none}#filters button{flex:0 0 auto;min-width:max-content;white-space:nowrap;font-size:14px}
+#filters{display:block;width:100%;max-width:100%;margin:12px 0;font-size:16px;height:46px;padding:0 12px}
 .active,.primary{background:#171719;color:white}#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(43%,188px),1fr));gap:10px}
 article,section{background:white;padding:14px;border-radius:22px;min-width:0}article{display:flex;flex-direction:column;position:relative}
 img,.photo{width:100%;height:130px;object-fit:contain;margin:18px 0 10px}.photo{display:grid;place-items:center;color:#777;font-size:13px}
@@ -24,7 +24,7 @@ section{margin-bottom:12px}textarea{background:#f5f5f7;min-height:165px;margin:1
 </style></head><body>
 <header><div>АЙ<span>СТОР</span></div><a href="/">На сайт ↗</a></header>
 <h1 id="title">Каталог</h1>
-<div id="tools"><input id="query" type="search" placeholder="Найти товар, цвет или объём" aria-label="Поиск"><div id="filters"></div><label><input type="checkbox" id="stock" style="width:auto"> Только в наличии</label></div>
+<div id="tools"><input id="query" type="search" placeholder="Найти товар, цвет или объём" aria-label="Поиск"><select id="filters" aria-label="Категория"></select><label><input type="checkbox" id="stock" style="width:auto"> Только в наличии</label></div>
 <p id="summary">Загружаем каталог…</p><main id="grid"></main><div id="basket"></div>
 <nav><button data-page="0" class="active">Каталог</button><button data-page="1">Избранное</button><button data-page="2">Корзина</button></nav>
 <dialog id="detail"></dialog>
@@ -43,7 +43,8 @@ $('title').textContent=['Каталог','Избранное','Корзина'][
 document.querySelectorAll('nav button').forEach((b,i)=>{b.classList.toggle('active',i===page);if(i===2)b.textContent='Корзина'+(cart.length?' · '+cart.length:'')});
 $('tools').hidden=page===2;$('basket').innerHTML='';$('grid').innerHTML='';
 if(page===2)return basket();
-$('filters').innerHTML=['Все',...new Set(products.map(p=>p.cat))].map(c=>'<button data-cat="'+esc(c)+'" class="'+(c===cat?'active':'')+'">'+esc(c)+'</button>').join('');
+if(!$('filters').options.length)for(const c of ['Все',...new Set(products.map(p=>p.cat))])$('filters').add(new Option(c==='Все'?'Все категории':c,c));
+$('filters').value=cat;
 const words=$('query').value.toLowerCase().trim().split(/\s+/);
 let count=0;
 $('grid').innerHTML=products.map((p,i)=>{
@@ -83,8 +84,7 @@ let a=e.target.dataset;
 if('close'in a)return $('detail').close();
 if(!loaded)return;
 if('page'in a)return go(+a.page);
-if('cat'in a)cat=a.cat;
-else if('open'in a)return detail(+a.open);
+if('open'in a)return detail(+a.open);
 else if('fav'in a){let n=products[a.fav].name;fav=fav.includes(n)?fav.filter(x=>x!==n):[...fav,n]}
 else if('add'in a){let [i,j]=a.add.split(','),p=products[i],v=p.variants[j],k=key(p,v);if(!available(v))return;if(cart.includes(k))return go(2);cart.push(k);detail(i)}
 else if('remove'in a)cart.splice(+a.remove,1);
@@ -92,6 +92,7 @@ else if('copy'in a){let t=document.querySelector('textarea');try{await navigator
 else return;
 save();render();
 });
+$('filters').onchange=e=>{cat=e.target.value;render()};
 $('query').oninput=render;$('stock').onchange=render;
 window.addEventListener('load',()=>{window.Telegram?.WebApp?.ready();window.Telegram?.WebApp?.expand()});
 fetch('/catalog.html',{cache:'no-cache'}).then(r=>r.text()).then(html=>{

@@ -161,14 +161,70 @@ return '<div class="row"><div>'+esc(v.name)+'<br><b>'+esc(available(v)?v.price:v
 if(p.cat==='iPhone')configure(p,chosen);
 if(!d.open){d.showModal();d.scrollTop=0}
 }
+
+const server='https://istore82-shop.edemkemalov13.workers.dev';
+async function submitOrder(data,out,button){
+ button.disabled=true;
+ out.textContent='Отправляем…';
+ try{
+ const res=await fetch(server+'/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,init:window.Telegram.WebApp.initData})});
+ const json=await res.json();
+ out.textContent=json.message;
+ return res.ok;
+ }catch{out.textContent='Ответ не получен. Проверьте чат с ботом перед повторной отправкой.';return false}
+ finally{button.disabled=false}
+}
+let sending=false;
+async function offerOrder(items){
+ const block=document.createElement('div');
+ $('checkout').before(block);
+ if(document.readyState!=='complete')await new Promise(r=>window.addEventListener('load',r,{once:true}));
+ if(!window.Telegram?.WebApp?.initData||!items.length||items.length>12)return;
+ try{if(!(await (await fetch(server+'/ready')).json()).ready||!block.isConnected)return}catch{return}
+ block.innerHTML='<form><label>Телефон для связи<input type="tel" autocomplete="tel" required maxlength="22" style="width:100%;background:#f5f5f7;margin-top:8px;font-size:16px" placeholder="+7 999 123-45-67"></label><p>Отправим менеджеру состав заказа, телефон и ваш профиль Telegram. Для уведомлений сначала запустите <a href="https://t.me/Istore82ShopBot" data-channel style="padding:0;text-decoration:underline">бота</a> командой /start.</p><button class="primary wide">Отправить заказ</button></form><p role="status"></p>';
+ $('checkout').textContent='Написать менеджеру вручную ↗';
+ const form=block.querySelector('form'),out=block.querySelector('[role=status]');
+ form.onsubmit=async e=>{
+ e.preventDefault();if(sending)return;
+ const phone=form.querySelector('input').value.replace(/[\s()-]/g,'');
+ if(!/^\+?\d{10,15}$/.test(phone)){out.textContent='Введите телефон с кодом страны.';return}
+ const data={action:'order',items,phone,delivery:$('delivery').value};
+ const fingerprint=JSON.stringify([items,data.delivery,window.Telegram.WebApp.initDataUnsafe?.user?.id]);
+ let id=crypto.randomUUID();
+ try{const old=JSON.parse(localStorage.getItem('pendingOrder'));if(old?.fingerprint===fingerprint)id=old.id;
+ localStorage.setItem('pendingOrder',JSON.stringify({id,fingerprint}))}catch{}
+ sending=true;
+ const ok=await submitOrder({...data,id},out,form.querySelector('button'));
+ sending=false;
+ if(ok){
+ const sent=items.map(k=>JSON.stringify(JSON.parse(k).slice(0,2)));
+ cart=cart.filter(k=>!sent.includes(k));save();
+ try{localStorage.removeItem('pendingOrder')}catch{}
+ const msg=out.textContent;
+ render();window.alert(msg)
+ }
+ };
+}
+window.addEventListener('load',()=>{
+ const p=new URLSearchParams(location.search),action=p.get('action'),id=p.get('id');
+ if(!['accept','cancel'].includes(action)||!id||!window.Telegram?.WebApp?.initData)return;
+ const dialog=document.createElement('dialog');document.body.append(dialog);
+ dialog.innerHTML='<h2></h2><p role="status"></p><button class="primary wide">Подтвердить</button><button class="wide">Закрыть</button>';
+ const [yes,no]=dialog.querySelectorAll('button');
+ dialog.querySelector('h2').textContent=(action==='accept'?'Принять':'Отменить')+' заказ'+(p.get('num')?' №'+p.get('num'):'')+'?';
+ no.onclick=()=>dialog.close();
+ yes.onclick=async()=>{if(await submitOrder({action,id},dialog.querySelector('p'),yes))yes.remove()};
+ dialog.showModal();
+});
+
 let delivery='Самовывоз';
 function basket(){
 $('summary').textContent=cart.length?'По одной единице каждого выбранного варианта.':'Корзина пока пуста.';
 if(!cart.length)return;
 let lo=0,hi=0,lines=[];
-const rows=cart.map((k,i)=>{
+const orderItems=[];const rows=cart.map((k,i)=>{
 const [n,m]=JSON.parse(k),v=products.find(p=>p.name===n)?.variants.find(v=>v.name===m);
-if(v&&available(v)){let [a,b=a]=bounds(v);lo+=a;hi+=b;lines.push(n+' · '+m+' — '+v.price)}
+if(v&&available(v)){orderItems.push(JSON.stringify([n,m,v.price]));let [a,b=a]=bounds(v);lo+=a;hi+=b;lines.push(n+' · '+m+' — '+v.price)}
 return '<section><h2>'+esc(n)+'</h2>'+esc(m)+'<div class="row"><b>'+esc(v&&available(v)?v.price:'Сейчас недоступно')+'</b><button data-remove="'+i+'">Убрать</button></div></section>'
 }).join('');
 const total=money(lo)+(hi!==lo?' – '+money(hi):'');
@@ -183,7 +239,7 @@ $('checkout').href=link.length<2000?link:base;
 $('hint').textContent=(link.length<2000?'Проверьте заявку и нажмите «Отправить» в чате @iStore_Crimea. Если текст не появился, скопируйте заявку и вставьте её в чат.':'Сначала скопируйте заявку, затем вставьте её в чат @iStore_Crimea и отправьте.')+' Контакты можно добавить в личном сообщении.';
 };
 $('delivery').value=delivery;
-$('delivery').onchange=updateDraft;
+$('delivery').onchange=updateDraft;offerOrder(orderItems);
 updateDraft();
 }
 function go(n,c='Все',stock=false){page=n;cat=c;$('query').value='';$('stock').checked=stock;$('detail').close();render();window.scrollTo(0,0)}

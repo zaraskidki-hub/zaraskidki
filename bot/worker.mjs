@@ -11,12 +11,20 @@ export default {
     const path = new URL(request.url).pathname;
     if(path==='/orders')return orders(request,env).catch(()=>reply('Не удалось обработать заявку.',503));
     if(path==='/ready' && request.method==='GET'){
-      if(!env.TELEGRAM_BOT_TOKEN)return Response.json({ready:false},{headers});
-      const cache=caches.default, key=new Request(new URL('/ready',request.url));
+      if(!env.TELEGRAM_BOT_TOKEN)return Response.json({ready:false,stage:'configuration'},{headers});
+      const cache=caches.default, key=new Request(new URL('/ready-v2',request.url));
       const hit=await cache.match(key);if(hit)return hit;
-      let ready=false;
-      try{ready=!!env.ORDERS && (await api(env,'getMe')).username.toLowerCase()==='istore82shopbot' && !!await owner(env)}catch{}
-      const res=Response.json({ready},{headers:{...headers,'Cache-Control':'public,max-age=60'}});
+      let ready=false,stage='storage';
+      try{
+        if(env.ORDERS){
+          stage='bot';
+          if((await api(env,'getMe')).username.toLowerCase()==='istore82shopbot'){
+            stage='recipient';
+            ready=!!await owner(env);
+          }
+        }
+      }catch{}
+      const res=Response.json(ready?{ready}:{ready,stage},{headers:{...headers,'Cache-Control':'public,max-age=20'}});
       await cache.put(key,res.clone());return res;
     }
     if (path === '/health' && request.method === 'GET') return Response.json({service:'Istore82ShopBot',version:1});
@@ -53,7 +61,7 @@ async function auth(raw,token){
  }catch{}
 }
 async function api(env,method,data={}){
- const r=await fetch('https://api.telegram.org/bot'+env.TELEGRAM_BOT_TOKEN+'/'+method,{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(8000)});
+ const r=await fetch('https://api.telegram.org/bot'+env.TELEGRAM_BOT_TOKEN.trim()+'/'+method,{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(8000)});
  const j=await r.json();
  if(!j.ok)throw Error('Telegram');
  return j.result;
@@ -70,7 +78,7 @@ async function orders(req,env){
  if(!env.ORDERS||!env.TELEGRAM_BOT_TOKEN)return reply('Оформление через бота пока недоступно.',503);
  const body=await req.text();
  if(body.length>16000)return reply('Слишком большая заявка',400);
- const d=JSON.parse(body),u=await auth(d.init,env.TELEGRAM_BOT_TOKEN);
+ const d=JSON.parse(body),u=await auth(d.init,env.TELEGRAM_BOT_TOKEN.trim());
  if(!u)return reply('Откройте магазин заново через Telegram.',401);
  if(!/^[a-f0-9-]{36}$/.test(d.id))return reply('Ошибка номера',400);
  return env.ORDERS.get(env.ORDERS.idFromName('shop')).fetch(new Request('https://internal/',{method:'POST',body:JSON.stringify({...d,init:undefined,u})}));

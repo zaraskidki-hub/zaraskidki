@@ -10,6 +10,7 @@ on:
 permissions: {}
 jobs:
   channel:
+    environment: telegram
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
     timeout-minutes: 2

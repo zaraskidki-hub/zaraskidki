@@ -22,28 +22,54 @@ dialog{width:min(96%,540px);max-height:88dvh;border:0;border-radius:24px;padding
 .row{padding:10px 0;border-bottom:1px solid #eee;flex-wrap:wrap}.row button{background:#f2f2f5}.row b{font-size:14px}.row .primary{background:#171719}
 section{margin-bottom:12px}textarea{background:#f5f5f7;min-height:165px;margin:12px 0}button:disabled{color:#777;background:#eee}#summary{font-size:13px;margin:4px 0 14px}
 .contacts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0}.contacts a{display:grid;place-items:center;text-align:center;font-size:14px;font-weight:600;line-height:1.25;padding:12px 6px}.contacts a:first-child{background:#19191c;color:white}
+[hidden]{display:none!important}body{padding-bottom:calc(105px + env(safe-area-inset-bottom))}
+nav{gap:2px}nav button{font-size:clamp(11px,3vw,14px);padding:14px 2px;white-space:nowrap}
+.hero{display:grid;width:100%;grid-template-columns:46% 54%;align-items:center;text-align:left;background:linear-gradient(120deg,#ebecf4,#d5dfec);border-radius:26px;margin:18px 0;padding:clamp(16px,4vw,36px);overflow:hidden}
+.hero img{height:clamp(150px,37vw,290px);margin:0;mix-blend-mode:multiply;transform:scale(1.13)}
+.hero small{color:#bb1020;letter-spacing:2px;font-weight:700;font-size:10px}.hero b{display:block;font-size:clamp(24px,6.9vw,54px);letter-spacing:-.055em;line-height:1.04;margin:10px 0}.hero span{display:block;font-size:14px}.hero em{display:inline-block;margin-top:18px;font:600 13px Arial;padding:11px 14px;background:#171719;color:white;border-radius:30px}
+.shelf{display:flex;align-items:center;justify-content:space-between;margin:21px 0 10px}.shelf h2,#services h2{margin:0;font-size:21px;letter-spacing:-.7px}.shelf button{background:transparent;color:#bd1120;padding:8px;font-size:14px}
+.rail{display:flex;overflow-x:auto;scroll-snap-type:x proximity;gap:10px;padding-bottom:6px}.rail button{flex:none;scroll-snap-align:start;border-radius:20px;display:flex;flex-direction:column;align-items:center}.cat{width:106px;font-size:12px;padding:9px 4px 12px;overflow-wrap:anywhere}.cat img{height:62px;margin:2px 0 7px}.tile{width:clamp(150px,43vw,210px);text-align:left}.tile img{height:113px;margin:4px 0 12px}.tile b,.tile span{width:100%;font-size:14px}.tile span{margin-top:auto;padding-top:8px;color:#555}
+.trade{display:block;background:#1c1c20;color:white;font-size:26px;font-weight:700;border-radius:22px;padding:22px;margin:22px 0}.trade span{display:block;font-size:14px;font-weight:400;margin-top:7px;color:#eee}.zoom{display:block;width:100%;padding:0;cursor:zoom-in}.zoom.large img{height:55dvh}.zoom.large{cursor:zoom-out}
 </style></head><body>
 <header><div>АЙ<span>СТОР</span></div><a href="https://t.me/istorecrimea" data-channel>Канал ↗</a><a href="/">На сайт ↗</a></header>
-<div class="contacts"><a data-channel href="https://t.me/iStore_Crimea?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5!%20%D0%9F%D0%BE%D0%BC%D0%BE%D0%B3%D0%B8%D1%82%D0%B5%2C%20%D0%BF%D0%BE%D0%B6%D0%B0%D0%BB%D1%83%D0%B9%D1%81%D1%82%D0%B0%2C%20%D1%81%20%D0%B2%D1%8B%D0%B1%D0%BE%D1%80%D0%BE%D0%BC%20%D1%82%D0%BE%D0%B2%D0%B0%D1%80%D0%B0.">Связаться с менеджером</a><a data-channel href="https://t.me/iStore_Crimea?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5!%20%D0%A5%D0%BE%D1%87%D1%83%20%D0%B7%D0%B0%D0%BF%D0%B8%D1%81%D0%B0%D1%82%D1%8C%D1%81%D1%8F%20%D0%BD%D0%B0%20%D1%80%D0%B5%D0%BC%D0%BE%D0%BD%D1%82.%0A%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D1%8C%20%D1%83%D1%81%D1%82%D1%80%D0%BE%D0%B9%D1%81%D1%82%D0%B2%D0%B0%3A%20%0A%D0%A7%D1%82%D0%BE%20%D1%81%D0%BB%D1%83%D1%87%D0%B8%D0%BB%D0%BE%D1%81%D1%8C%3A%20%0A%D0%A3%D0%B4%D0%BE%D0%B1%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%B0%D1%82%D0%B0%20%D0%B8%20%D0%B2%D1%80%D0%B5%D0%BC%D1%8F%3A%20">Записаться на ремонт</a></div>
-<h1 id="title">Каталог</h1>
+
+<div id="home"></div><div id="services"><a class="trade" data-channel href="https://t.me/iStore_Crimea?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5!%20%D0%A5%D0%BE%D1%87%D1%83%20%D1%83%D0%B7%D0%BD%D0%B0%D1%82%D1%8C%20%D1%83%D1%81%D0%BB%D0%BE%D0%B2%D0%B8%D1%8F%20Trade-in%20%D0%B8%20%D0%BE%D1%86%D0%B5%D0%BD%D0%B8%D1%82%D1%8C%20%D1%83%D1%81%D1%82%D1%80%D0%BE%D0%B9%D1%81%D1%82%D0%B2%D0%BE.%0A%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D1%8C%20%D0%B8%20%D0%BF%D0%B0%D0%BC%D1%8F%D1%82%D1%8C%3A%20%0A%D0%A1%D0%BE%D1%81%D1%82%D0%BE%D1%8F%D0%BD%D0%B8%D0%B5%3A%20%0A%D0%A5%D0%BE%D1%87%D1%83%20%D0%BF%D1%80%D0%B8%D0%BE%D0%B1%D1%80%D0%B5%D1%81%D1%82%D0%B8%3A%20">Trade-in <span>Запросить оценку устройства ↗</span></a><h2>Помощь и сервис</h2><div class="contacts"><a data-channel href="https://t.me/iStore_Crimea?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5!%20%D0%9F%D0%BE%D0%BC%D0%BE%D0%B3%D0%B8%D1%82%D0%B5%2C%20%D0%BF%D0%BE%D0%B6%D0%B0%D0%BB%D1%83%D0%B9%D1%81%D1%82%D0%B0%2C%20%D1%81%20%D0%B2%D1%8B%D0%B1%D0%BE%D1%80%D0%BE%D0%BC%20%D1%82%D0%BE%D0%B2%D0%B0%D1%80%D0%B0.">Связаться с менеджером</a><a data-channel href="https://t.me/iStore_Crimea?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5!%20%D0%A5%D0%BE%D1%87%D1%83%20%D0%B7%D0%B0%D0%BF%D0%B8%D1%81%D0%B0%D1%82%D1%8C%D1%81%D1%8F%20%D0%BD%D0%B0%20%D1%80%D0%B5%D0%BC%D0%BE%D0%BD%D1%82.%0A%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D1%8C%20%D1%83%D1%81%D1%82%D1%80%D0%BE%D0%B9%D1%81%D1%82%D0%B2%D0%B0%3A%20%0A%D0%A7%D1%82%D0%BE%20%D1%81%D0%BB%D1%83%D1%87%D0%B8%D0%BB%D0%BE%D1%81%D1%8C%3A%20%0A%D0%A3%D0%B4%D0%BE%D0%B1%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%B0%D1%82%D0%B0%20%D0%B8%20%D0%B2%D1%80%D0%B5%D0%BC%D1%8F%3A%20">Записаться на ремонт</a></div></div><h1 id="title" hidden></h1>
 <div id="tools"><input id="query" type="search" placeholder="Найти товар, цвет или объём" aria-label="Поиск"><select id="filters" aria-label="Категория"></select><label><input type="checkbox" id="stock" style="width:auto"> Только в наличии</label></div>
 <p id="summary">Загружаем каталог…</p><main id="grid"></main><div id="basket"></div>
-<nav><button data-page="0" class="active">Каталог</button><button data-page="1">Избранное</button><button data-page="2">Корзина</button></nav>
+<nav><button data-page="3" class="active">Главная</button><button data-page="0">Каталог</button><button data-page="1">Избранное</button><button data-page="2">Корзина</button></nav>
 <dialog id="detail"></dialog>
 <script>
 document.addEventListener('error',e=>{if(e.target.tagName==='IMG'){let el=document.createElement('div');el.className='photo';el.textContent='Фото уточняется';e.target.replaceWith(el)}},true);
 const $=id=>document.getElementById(id),esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const money=n=>n.toLocaleString('ru-RU')+' ₽',bounds=v=>v.price.split('–').map(x=>Number(x.replace(/\D/g,'')));
-let products=[],page=0,cat='Все',fav=[],cart=[],loaded=false;
+let products=[],page=3,cat='Все',fav=[],cart=[],loaded=false;
 try{[fav,cart]=JSON.parse(localStorage.getItem('istore-app-1'))||[[],[]]}catch{}
 const key=(p,v)=>JSON.stringify([p.name,v.name]);
 function save(){try{localStorage.setItem('istore-app-1',JSON.stringify([fav,cart]))}catch{}}
 const available=v=>v.status==='in';
+function rank(p){return (p.variants.some(available)?0:p.variants.some(v=>v.status==='road')?2:4)+(p.cat==='iPhone'?0:1)}
+function homepage(){
+const live=products.filter(p=>p.variants.some(available)&&p.image);
+const pick=n=>live.find(p=>p.name===n);
+const picture=p=>'<img src="/'+esc(p.image)+'" alt="">';
+const price=p=>'от '+money(Math.min(...p.variants.filter(available).map(v=>bounds(v)[0])));
+const tile=p=>'<button class="tile" data-open="'+products.indexOf(p)+'">'+picture(p)+'<b>'+esc(p.name)+'</b><span>'+price(p)+'</span></button>';
+const hero=pick('iPhone Duo')||live[0];
+const cats=[...new Set(products.map(p=>p.cat))];
+const row=(name,action,items)=>'<div class="shelf"><h2>'+name+'</h2><button '+action+'>Все →</button></div><div class="rail">'+items+'</div>';
+$('home').innerHTML=(hero?'<button class="hero" data-open="'+products.indexOf(hero)+'"><div><small>В ФОКУСЕ</small><b>'+esc(hero.name)+'</b><span>'+price(hero)+'</span><em>Смотреть ↗</em></div>'+picture(hero)+'</button>':'')+
+row('Категории','data-page="0"',cats.map(c=>{let p=live.find(p=>p.cat===c)||products.find(p=>p.cat===c&&p.image);return '<button class="cat" data-category="'+esc(c)+'">'+(p?picture(p):'')+esc(c)+'</button>'}).join(''))+
+row('Выбор iPhone','data-category="iPhone"',[...new Set([pick('iPhone 18 Pro'),pick('iPhone 18 Pro Max'),pick('iPhone Air'),pick('iPhone 17'),...live.filter(p=>p.cat==='iPhone')].filter(Boolean))].map(tile).join(''))+
+row('В наличии','data-stocklist',live.filter(p=>p.cat!=='iPhone').filter((p,i,arr)=>arr.findIndex(x=>x.cat===p.cat)===i).map(tile).join(''));
+}
 function render(){
 if(!loaded)return;
-$('title').textContent=['Каталог','Избранное','Корзина'][page];
-document.querySelectorAll('nav button').forEach((b,i)=>{b.classList.toggle('active',i===page);if(i===2)b.textContent='Корзина'+(cart.length?' · '+cart.length:'')});
+$('title').textContent=['Каталог','Избранное','Корзина','Главная'][page];
+document.querySelectorAll('nav button').forEach((b,i)=>{b.classList.toggle('active',+b.dataset.page===page);if(+b.dataset.page===2)b.textContent='Корзина'+(cart.length?' '+cart.length:'')});
 $('tools').hidden=page===2;$('basket').innerHTML='';$('grid').innerHTML='';
+$('home').hidden=$('services').hidden=page!==3;
+$('tools').hidden=page>=2;$('title').hidden=$('summary').hidden=page===3;
+if(page===3)return homepage();
 if(page===2)return basket();
 if(!$('filters').options.length)for(const c of ['Все',...new Set(products.map(p=>p.cat))])$('filters').add(new Option(c==='Все'?'Все категории':c,c));
 $('filters').value=cat;
@@ -65,7 +91,7 @@ return 'p_'+encodeURIComponent(p.name).replace(/_/g,'%5F').replace(/[^a-zA-Z0-9%
 }
 function detail(i){
 const p=products[i],d=$('detail');
-d.innerHTML='<div class="row"><h2>'+esc(p.name)+'</h2><button data-close>Закрыть</button></div><button data-share="'+i+'">Скопировать ссылку на товар</button>'+p.variants.map((v,j)=>{
+d.innerHTML='<div class="row"><h2>'+esc(p.name)+'</h2><button data-close>Закрыть</button></div>'+(p.image?'<button class="zoom" data-zoom aria-label="Увеличить фото"><img alt="'+esc(p.name)+'" src="/'+esc(p.image)+'"></button>':'')+'<button data-share="'+i+'">Скопировать ссылку на товар</button>'+p.variants.map((v,j)=>{
 const added=cart.includes(key(p,v));
 return '<div class="row"><div>'+esc(v.name)+'<br><b>'+esc(available(v)?v.price:v.status==='road'?'В пути'+(v.price?' · '+v.price:''):'Нет в наличии')+'</b></div>'+(available(v)?'<button class="primary" data-add="'+i+','+j+'">'+(added?'К корзине':'Добавить')+'</button>':'')+'</div>'
 }).join('');
@@ -96,9 +122,12 @@ $('delivery').value=delivery;
 $('delivery').onchange=updateDraft;
 updateDraft();
 }
-function go(n){page=n;cat='Все';$('query').value='';$('stock').checked=false;$('detail').close();render();window.scrollTo(0,0)}
+function go(n,c='Все',stock=false){page=n;cat=c;$('query').value='';$('stock').checked=stock;$('detail').close();render();window.scrollTo(0,0)}
 document.addEventListener('click',async e=>{
-let a=e.target.dataset;
+let a=e.target.closest('button,a,[data-open]')?.dataset||{};
+if('category'in a)return go(0,a.category);
+if('stocklist'in a)return go(0,'Все',true);
+if('zoom'in a){const pic=e.target.closest('button');pic.classList.toggle('large');return}
 if('channel'in a&&window.Telegram?.WebApp?.initData&&window.Telegram.WebApp.openTelegramLink){e.preventDefault();window.Telegram.WebApp.openTelegramLink(e.target.href);return}
 if('share'in a){
 const url='https://t.me/Istore82ShopBot?startapp='+productCode(products[a.share]);
@@ -120,7 +149,7 @@ $('query').oninput=render;$('stock').onchange=render;
 window.addEventListener('load',()=>{window.Telegram?.WebApp?.ready();window.Telegram?.WebApp?.expand()});
 fetch('/catalog.html',{cache:'no-cache'}).then(r=>r.text()).then(html=>{
 const data=html.match(/<script id="store-products" type="application\/json">([\s\S]*?)<\/script>/);
-products=JSON.parse(data[1]);loaded=true;render();
+products=JSON.parse(data[1]).sort((a,b)=>rank(a)-rank(b));loaded=true;render();
 const params=new URLSearchParams(location.search);
 const code=params.get('tgWebAppStartParam')||window.Telegram?.WebApp?.initDataUnsafe?.start_param||params.get('product');
 const index=products.findIndex(p=>productCode(p)===code);

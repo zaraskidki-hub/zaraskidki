@@ -39,6 +39,27 @@ jobs:
           bot = call("getMe")
           if bot.get("username","").lower() != "istore82shopbot":
               sys.exit("Выбран другой бот")
+          base = "https://istore82-shop.edemkemalov13.workers.dev"
+          def check(path,data=None):
+              req=urllib.request.Request(base+path,data=json.dumps(data).encode() if data else None,headers={"User-Agent":"IStore82-ShopCheck/1.0","Content-Type":"application/json"})
+              with urllib.request.urlopen(req,timeout=12) as res:
+                  assert res.url == base+path
+                  return json.load(res)
+          assert check("/health")=={"service":"Istore82ShopBot","version":1}
+          for cmd in ["start","menu","help"]:
+              r=check("/telegram",{"message":{"text":"/"+cmd,"from":{"id":123},"chat":{"type":"private","id":123}}})
+              assert r["method"]=="sendMessage" and r["chat_id"]==123
+              keys=r["reply_markup"]["inline_keyboard"]
+              assert len(keys)==5 and keys[0][0]["web_app"]["url"]=="https://istore82.ru/app/"
+          print("Worker OK: start menu help, 5 buttons")
+          url=base+"/telegram"
+          old=call("getWebhookInfo")["url"]
+          if old and old!=url:
+              sys.exit("Different webhook already configured")
+          if not old:
+              assert call("setWebhook",url=url,allowed_updates=["message"],drop_pending_updates=False)
+          assert call("getWebhookInfo")["url"]==url
+          print("Webhook verified")
           channel = "@istorecrimea"
           member = call("getChatMember",chat_id=channel,user_id=bot["id"])
           if not member.get("can_post_messages"):

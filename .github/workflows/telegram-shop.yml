@@ -1,0 +1,48 @@
+name: Telegram Shop
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Действие
+        type: choice
+        options: [check, publish]
+        default: check
+permissions: {}
+jobs:
+  channel:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    timeout-minutes: 2
+    steps:
+      - name: Проверить бота и права канала
+        env:
+          TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request, sys
+          token = os.getenv('TOKEN')
+          if not token:
+              sys.exit("Добавьте TELEGRAM_BOT_TOKEN")
+          def call(method, **params):
+              try:
+                  req = urllib.request.Request("https://api.telegram.org/bot"+token+"/"+method,
+                      data=json.dumps(params).encode(),headers={"Content-Type":"application/json"})
+                  with urllib.request.urlopen(req,timeout=15) as response:
+                      return json.load(response)['result']
+              except Exception:
+                  sys.exit("Ошибка Telegram: "+method+" — проверьте токен и права")
+          bot = call("getMe")
+          if bot.get("username","").lower() != "istore82shopbot":
+              sys.exit("Выбран другой бот")
+          channel = "@istorecrimea"
+          member = call("getChatMember",chat_id=channel,user_id=bot["id"])
+          if not member.get("can_post_messages"):
+              sys.exit("Нет права отправки публикаций")
+          print("Бот и право публикации проверены")
+          if os.environ['MODE']=="publish":
+              post=call("sendMessage",chat_id=channel,disable_notification=True,
+                  text="🛍 Магазин АЙСТОР теперь в Telegram!\n\nВыбирайте технику, проверяйте цены и наличие, сохраняйте понравившиеся модели в избранное.",
+                  reply_markup={"inline_keyboard":[[{"text":"Открыть магазин","url":"https://t.me/Istore82ShopBot?startapp"}]]})
+              print("https://t.me/istorecrimea/"+str(post["message_id"]))
+          PY

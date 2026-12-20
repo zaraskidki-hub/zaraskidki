@@ -31,13 +31,17 @@ export default {
       const res=Response.json(ready?{ready}:{ready,stage},{headers:{...headers,'Cache-Control':'public,max-age=20'}});
       await cache.put(key,res.clone());return res;
     }
-    if (path === '/health' && request.method === 'GET') return Response.json({service:'Istore82ShopBot',version:1});
+    if (path === '/health' && request.method === 'GET') return Response.json({service:'Istore82ShopBot',version:2});
     if (path !== '/telegram' || request.method !== 'POST') return new Response(null,{status:404});
     const update = await request.json().catch(()=>null);
     const msg = update?.message;
     if (msg?.chat?.type !== 'private' || msg.from?.is_bot || !Number.isSafeInteger(msg.chat.id)
-        || msg.chat.id !== msg.from?.id || !/^\/(start|menu|help)(@Istore82ShopBot)?(?:\s|$)/i.test(msg.text||'')) {
+        || msg.chat.id !== msg.from?.id || !/^\/(start|menu|help|admin)(@Istore82ShopBot)?(?:\s|$)/i.test(msg.text||'')) {
       return new Response(null,{status:204});
+    }
+    if(/^\/admin/i.test(msg.text)){
+      if(msg.from.username?.toLowerCase()!=='istore_crimea'||msg.from.id!==await owner(env))return new Response(null,{status:204});
+      return Response.json({method:'sendMessage',chat_id:msg.chat.id,text:'Управление магазином АЙСТОР',reply_markup:{inline_keyboard:[[{text:'📊 Заказы и продажи',web_app:{url:origin+'/app/?section=admin'}}]]}});
     }
     return Response.json({
       method:'sendMessage',chat_id:msg.chat.id,
@@ -89,7 +93,7 @@ async function orders(req,env){
  if(body.length>16000)return reply('Слишком большая заявка',400);
  const d=JSON.parse(body),u=await auth(d.init,botToken(env));
  if(!u)return reply('Откройте магазин заново через Telegram.',401);
- if(!/^[a-f0-9-]{36}$/.test(d.id))return reply('Ошибка номера',400);
+ if(d.action!=='history'&&!/^[a-f0-9-]{36}$/.test(d.id))return reply('Ошибка номера',400);
  return env.ORDERS.get(env.ORDERS.idFromName('shop')).fetch(new Request('https://internal/',{method:'POST',body:JSON.stringify({...d,init:undefined,u})}));
 }
 async function summary(d){
@@ -117,7 +121,29 @@ export class Orders {
  }
  async handle(d){
  const s=this.s,env=this.env,u=d.u,k='o:'+d.id;
+ if(d.action==='history'){
+   if(await owner(env)!==u.id)return reply('Нет доступа',403);
+   const rows=[],since=Date.now()-30*86400000;
+   let cursor;
+   for(;;){
+     const batch=await s.list({prefix:'o:',limit:250,...(cursor?{startAfter:cursor}:{})});
+     for(const [key,v] of batch){
+       cursor=key;
+       if(v.manager!==u.id||v.now<since)continue;
+       rows.push({id:key.slice(2),num:v.num,now:v.now,state:v.state||'new',details:v.details,paid:v.paid,paidAt:v.paidAt,contact:v.contact?.[0]?.[0]?.url});
+     }
+     if(batch.size<250)break;
+   }
+   return Response.json({rows:rows.sort((a,b)=>b.num-a.num)},{headers});
+ }
  const old=await s.get(k);
+ if(d.action==='sold'){
+   if(!old||old.manager!==u.id||await owner(env)!==u.id)return reply('Нет доступа',403);
+   if(old.state!=='accept'||old.paid)return reply('Заказ уже закрыт или ещё не принят.',409);
+   if(!Number.isSafeInteger(d.paid)||d.paid<1||d.paid>99999999)return reply('Укажите сумму в рублях.',400);
+   await s.put(k,{...old,paid:d.paid,paidAt:Date.now()});
+   return reply('Продажа учтена');
+ }
  const send=(chat_id,text,extra={})=>api(env,'sendMessage',{chat_id,text,...extra});
  if(['accept','cancel'].includes(d.action)){
  if(!old||old.manager!==u.id||await owner(env)!==u.id)return reply('Нет доступа к заказу.',403);
@@ -147,7 +173,7 @@ export class Orders {
  const text='📦 Новый заказ №'+num+'\n\n'+details+'\n\n👤 '+String(u.first_name).replace(/[\r\n]/g,' ').slice(0,64)+'\n📞 '+d.phone;
  const controls=[ [button('✅ Принять заказ','accept')],...contact,[button('❌ Отменить заказ','cancel')] ];
  const result=await send(manager,text,{reply_markup:{inline_keyboard:controls}});
- await s.put(k,{manager,buyer:u.id,num,mid:result.message_id,contact,now});
+ await s.put(k,{manager,buyer:u.id,num,mid:result.message_id,contact,now,details});
  const note='Заявка №'+num+' передана менеджеру. Дождитесь подтверждения.';
  try{await send(u.id,note+'\n\n'+details);return reply(note)}
  catch{return reply(note+' Чтобы получать уведомления, нажмите /start в чате с ботом.')}

@@ -31,6 +31,12 @@ nav{gap:2px}nav button{font-size:clamp(11px,3vw,14px);padding:14px 2px;white-spa
 .rail{display:flex;overflow-x:auto;scroll-snap-type:x proximity;gap:10px;padding-bottom:6px}.rail button{flex:none;scroll-snap-align:start;border-radius:20px;display:flex;flex-direction:column;align-items:center}.cat{width:106px;font-size:12px;padding:9px 4px 12px;overflow-wrap:anywhere}.cat img{height:62px;margin:2px 0 7px}.tile{width:clamp(150px,43vw,210px);text-align:left}.tile img{height:113px;margin:4px 0 12px}.tile b,.tile span{width:100%;font-size:14px}.tile span{margin-top:auto;padding-top:8px;color:#555}
 .trade{display:block;background:#1c1c20;color:white;font-size:26px;font-weight:700;border-radius:22px;padding:22px;margin:22px 0}.trade span{display:block;font-size:14px;font-weight:400;margin-top:7px;color:#eee}.zoom{display:block;width:100%;padding:0;cursor:zoom-in}.zoom.large img{height:55dvh}.zoom.large{cursor:zoom-out}
 .choices{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}.choices b{width:100%;font-size:13px}.choices button,.wide,#tradeForm input,#tradeForm select{background:#f2f2f6;padding:11px;font-size:14px}.choices button[aria-pressed=true]{background:#fff;box-shadow:inset 0 0 0 2px #19191c}.quote{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin:20px 0 12px}.quote strong{font-size:22px}.wide,#tradeForm input,#tradeForm select{display:block;width:100%;margin:8px 0;text-align:center}.wide.primary{background:#19191c}.wide{font-weight:600;padding:14px}#tradeForm input,#tradeForm select{font-size:16px;text-align:left;margin-bottom:16px}#tradeForm label{font-size:14px}#detail .zoom:not(.large) img{height:110px;margin:0}#detail [data-share]{font-size:13px;color:#0667bd;padding:5px}
+#desk{background:#f5f5f7;padding:14px;width:min(100%,640px);max-height:94dvh}
+#desk section{margin:10px 0;overflow-wrap:anywhere}#desk small{color:#64646c}#desk p{white-space:pre-line;line-height:1.5}
+#desk .metrics{background:#19191c;color:white;padding:18px;border-radius:20px}
+#desk strong{display:block;font-size:28px;margin:6px 0}#desk input,#desk select{width:100%;font-size:16px;margin:5px 0}
+#desk button,#desk a{display:inline-block;margin:3px 3px 3px 0;font-weight:600}
+#desk .red{color:#c20a21;background:#fff1f3}#desk form{padding-top:10px}#desk input[type=number]{background:#f5f5f7}
 </style></head><body>
 <header><div>АЙ<span>СТОР</span></div><a href="https://t.me/istorecrimea" data-channel>Канал ↗</a><a href="/">На сайт ↗</a></header>
 
@@ -277,4 +283,64 @@ const code=params.get('tgWebAppStartParam')||window.Telegram?.WebApp?.initDataUn
 const index=products.findIndex(p=>productCode(p)===code);
 if(params.get('section')==='trade')trade();else if(index>=0)detail(index);else if(code?.startsWith('p_'))$('summary').textContent='Товар больше не найден. Посмотрите другие модели.'
 }).catch(()=>{$('summary').innerHTML='<a href="/catalog.html">Открыть каталог на сайте ↗</a>'});
+</script><dialog id="desk" aria-label="Заказы и продажи">
+<div class="row"><b>АЙСТОР · Заказы</b><button id="refreshDesk">Обновить</button><button id="exitDesk">Закрыть</button></div>
+<p id="deskNote" role="status"></p><div id="metrics"></div>
+<input type="search" id="findOrder" placeholder="Номер заказа или товар" aria-label="Поиск заказов">
+<select id="orderFilter" aria-label="Статус"><option value="">Все статусы</option><option value="new">Новые</option><option value="accept">Принятые</option><option value="sold">Продажи</option><option value="cancel">Отменённые</option></select>
+<div id="orderList"></div></dialog>
+<script>
+window.addEventListener('load',async()=>{
+ if(new URLSearchParams(location.search).get('section')!=='admin')return;
+ const desk=$('desk'),note=$('deskNote'),list=$('orderList'),filter=$('orderFilter'),query=$('findOrder');
+ desk.showModal();
+ $('exitDesk').onclick=()=>desk.close();
+ const labels={new:'Новый',accept:'Принят',cancel:'Отменён',sold:'Оплачен и выдан'};
+ const date=t=>new Date(t).toLocaleString('ru-RU',{timeZone:'Europe/Moscow',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+ const state=r=>r.paid?'sold':r.state;
+ let rows=[],busy=false;
+ function renderOrders(){
+ const match=rows.filter(r=>(!filter.value||state(r)===filter.value)&&('№'+r.num+' '+(r.details||'')).toLowerCase().includes(query.value.trim().toLowerCase()));
+ list.innerHTML=match.map(r=>{
+ const link=/^(https:\/\/t\.me\/\w+|tg:\/\/user\?id=\d+)$/.test(r.contact)?'<a href="'+esc(r.contact)+'">Клиент ↗</a>':'';
+ return '<section data-oid="'+esc(r.id)+'"><div class="row"><b>№'+r.num+' · '+labels[state(r)]+'</b><small>'+date(r.now)+'</small></div><p>'+esc(r.details||'Состав заказа смотри в чате с ботом.')+'</p>'+link+
+ (state(r)==='new'?'<button class="primary" data-decision="accept">Принять</button><button class="red" data-decision="cancel">Отменить</button>':'')+
+ (state(r)==='accept'?'<form><label>Фактически получено, ₽<input type="number" min="1" max="99999999" required inputmode="numeric" step="1"></label><button class="primary">Оплачен и выдан</button></form>':'')+
+ (r.paid?'<p>'+money(r.paid)+' · '+date(r.paidAt)+'</p>':'')+'</section>';
+ }).join('')||'<section>Заказов нет</section>';
+ }
+ async function refresh(){
+ if(busy)return;
+ busy=true;note.textContent='Загружаем заказы…';
+ try{
+ const res=await fetch(server+'/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'history',init:window.Telegram?.WebApp?.initData})});
+ const data=await res.json();
+ if(!res.ok)throw Error(data.message);
+ rows=data.rows;
+ const sold=rows.filter(r=>r.paid),sum=sold.reduce((n,r)=>n+r.paid,0);
+ $('metrics').innerHTML='<div class="metrics">Выручка по заказам за 30 дней<strong>'+money(sum)+'</strong>Продаж · '+sold.length+'　Средний чек · '+money(sold.length?Math.round(sum/sold.length):0)+'</div><p>Заявок · '+rows.length+'　Новых · '+rows.filter(r=>state(r)==='new').length+'<br><small>По дате заявки · время московское</small></p>';
+ note.textContent='';renderOrders();
+ }catch(e){rows=[];list.replaceChildren();$('metrics').replaceChildren();note.textContent='Открой кабинет через /admin в Telegram или повтори позже.'}
+ finally{busy=false}
+ }
+ async function decide(el,action,paid){
+ if(busy)return;
+ const id=el.closest('section').dataset.oid,r=rows.find(x=>x.id===id);
+ const title=action==='sold'?'Учесть продажу на '+money(paid):action==='accept'?'Принять заказ':'Отменить заказ';
+ if(!el.dataset.confirmed||el.dataset.confirmed!==title){
+ el.dataset.confirmed=title;el.textContent='Подтвердить · '+title+' №'+r.num;
+ setTimeout(()=>{if(el.isConnected){delete el.dataset.confirmed;el.textContent=action==='sold'?'Оплачен и выдан':title}},8000);
+ return;
+ }
+ busy=true;
+ const out=document.createElement('p');el.after(out);
+ const ok=await submitOrder({action,id,paid},out,el);
+ busy=false;if(ok)await refresh();
+ }
+ list.onclick=e=>{if(e.target.dataset.decision)decide(e.target,e.target.dataset.decision)};
+ list.onsubmit=e=>{e.preventDefault();decide(e.target.querySelector('button'),'sold',e.target.querySelector('input').valueAsNumber)};
+ query.oninput=filter.onchange=renderOrders;
+ $('refreshDesk').onclick=refresh;
+ await refresh();
+});
 </script></body></html>

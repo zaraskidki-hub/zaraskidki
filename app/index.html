@@ -7,7 +7,7 @@
 *{box-sizing:border-box}body{margin:auto;background:#f5f5f7;color:#19191c;font:15px -apple-system,BlinkMacSystemFont,Arial,sans-serif;max-width:920px;padding:16px 14px 110px}
 button,input,select,textarea,a{font:inherit;color:inherit;border:0;border-radius:14px;padding:12px;background:white;min-width:0;cursor:pointer;text-decoration:none}
 header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
-header{font-size:22px;letter-spacing:-1px;font-weight:900}header span{color:#df0916}header a{font-size:13px;letter-spacing:0;font-weight:500}
+header{flex-wrap:wrap}header{font-size:22px;letter-spacing:-1px;font-weight:900}header span{color:#df0916}header a{font-size:13px;letter-spacing:0;font-weight:500}
 h1{letter-spacing:-1.6px;font-size:34px;margin:24px 0 16px}input,textarea{width:100%;font-size:16px;cursor:text}
 #filters{display:block;width:100%;max-width:100%;margin:12px 0;font-size:16px;height:46px;padding:0 12px}
 .active,.primary{background:#171719;color:white}#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(43%,188px),1fr));gap:10px}
@@ -22,7 +22,7 @@ dialog{width:min(96%,540px);max-height:88dvh;border:0;border-radius:24px;padding
 .row{padding:10px 0;border-bottom:1px solid #eee;flex-wrap:wrap}.row button{background:#f2f2f5}.row b{font-size:14px}.row .primary{background:#171719}
 section{margin-bottom:12px}textarea{background:#f5f5f7;min-height:165px;margin:12px 0}button:disabled{color:#777;background:#eee}#summary{font-size:13px;margin:4px 0 14px}
 </style></head><body>
-<header><div>АЙ<span>СТОР</span></div><a href="/">На сайт ↗</a></header>
+<header><div>АЙ<span>СТОР</span></div><a href="https://t.me/istorecrimea" data-channel>Канал ↗</a><a href="/">На сайт ↗</a></header>
 <h1 id="title">Каталог</h1>
 <div id="tools"><input id="query" type="search" placeholder="Найти товар, цвет или объём" aria-label="Поиск"><select id="filters" aria-label="Категория"></select><label><input type="checkbox" id="stock" style="width:auto"> Только в наличии</label></div>
 <p id="summary">Загружаем каталог…</p><main id="grid"></main><div id="basket"></div>
@@ -58,9 +58,12 @@ return '<article><button class="heart" aria-label="Избранное" aria-pres
 }).join('');
 $('summary').textContent=count?'Найдено моделей · '+count:page===1&&!fav.length?'Нажмите ♡ на карточке товара, чтобы сохранить его здесь.':'Ничего не найдено. Измените фильтры.';
 }
+function productCode(p){
+return 'p_'+encodeURIComponent(p.name).replace(/_/g,'%5F').replace(/[^a-zA-Z0-9%-]/g,c=>'%'+c.charCodeAt(0).toString(16)).replaceAll('%','_')
+}
 function detail(i){
 const p=products[i],d=$('detail');
-d.innerHTML='<div class="row"><h2>'+esc(p.name)+'</h2><button data-close>Закрыть</button></div>'+p.variants.map((v,j)=>{
+d.innerHTML='<div class="row"><h2>'+esc(p.name)+'</h2><button data-close>Закрыть</button></div><button data-share="'+i+'">Скопировать ссылку на товар</button>'+p.variants.map((v,j)=>{
 const added=cart.includes(key(p,v));
 return '<div class="row"><div>'+esc(v.name)+'<br><b>'+esc(available(v)?v.price:v.status==='road'?'В пути'+(v.price?' · '+v.price:''):'Нет в наличии')+'</b></div>'+(available(v)?'<button class="primary" data-add="'+i+','+j+'">'+(added?'К корзине':'Добавить')+'</button>':'')+'</div>'
 }).join('');
@@ -81,6 +84,11 @@ $('basket').innerHTML=rows+(lines.length?'<section><h2>Итого · '+total+'</
 function go(n){page=n;cat='Все';$('query').value='';$('stock').checked=false;$('detail').close();render();window.scrollTo(0,0)}
 document.addEventListener('click',async e=>{
 let a=e.target.dataset;
+if('channel'in a&&window.Telegram?.WebApp?.initData&&window.Telegram.WebApp.openTelegramLink){e.preventDefault();window.Telegram.WebApp.openTelegramLink(e.target.href);return}
+if('share'in a){
+const url='https://t.me/Istore82ShopBot?startapp='+productCode(products[a.share]);
+try{await navigator.clipboard.writeText(url);e.target.textContent='Ссылка скопирована'}catch{let field=document.createElement('input');field.readOnly=true;field.value=url;e.target.replaceWith(field);field.select()}return
+}
 if('close'in a)return $('detail').close();
 if(!loaded)return;
 if('page'in a)return go(+a.page);
@@ -97,6 +105,10 @@ $('query').oninput=render;$('stock').onchange=render;
 window.addEventListener('load',()=>{window.Telegram?.WebApp?.ready();window.Telegram?.WebApp?.expand()});
 fetch('/catalog.html',{cache:'no-cache'}).then(r=>r.text()).then(html=>{
 const data=html.match(/<script id="store-products" type="application\/json">([\s\S]*?)<\/script>/);
-products=JSON.parse(data[1]);loaded=true;render()
+products=JSON.parse(data[1]);loaded=true;render();
+const params=new URLSearchParams(location.search);
+const code=params.get('tgWebAppStartParam')||window.Telegram?.WebApp?.initDataUnsafe?.start_param||params.get('product');
+const index=products.findIndex(p=>productCode(p)===code);
+if(index>=0)detail(index);else if(code?.startsWith('p_'))$('summary').textContent='Товар больше не найден. Посмотрите другие модели.'
 }).catch(()=>{$('summary').innerHTML='<a href="/catalog.html">Открыть каталог на сайте ↗</a>'});
 </script></body></html>

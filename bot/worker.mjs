@@ -32,7 +32,7 @@ export default {
       const res=Response.json(ready?{ready}:{ready,stage},{headers:{...headers,'Cache-Control':'public,max-age=20'}});
       await cache.put(key,res.clone());return res;
     }
-    if (path === '/health' && request.method === 'GET') return Response.json({service:'Istore82ShopBot',version:4});
+    if (path === '/health' && request.method === 'GET') return Response.json({service:'Istore82ShopBot',version:5});
     if (path !== '/telegram' || request.method !== 'POST') return new Response(null,{status:404});
     const update = await request.json().catch(()=>null);
     const msg = update?.message;
@@ -217,6 +217,25 @@ async function composer(req,env){
  if(+req.headers.get('Content-Length')>9100000)return fail('Слишком большой файл')
  return env.ORDERS.get(env.ORDERS.idFromName('channel-composer-v1')).fetch(req)
 }
+// Match the storefront's model and finish identifiers. Only server-defined URLs are used.
+const finishes={Blue:['#394760',"https://store.storeimages.cdn-apple.com/1/as-images.apple.com/is/iphone-17-pro-finish-select-deepblue-202509?wid=600&hei=750&fmt=png-alpha"],Silver:['#dedee3',"https://store.storeimages.cdn-apple.com/1/as-images.apple.com/is/iphone-17-pro-finish-select-silver-202509?wid=600&hei=750&fmt=png-alpha"],Orange:['#ea8040',"https://store.storeimages.cdn-apple.com/1/as-images.apple.com/is/iphone-17-pro-finish-select-cosmicorange-202509?wid=600&hei=750&fmt=png-alpha"]};
+const phonePaint={Black:'#29292b',White:'#faf9f5',Blue:'#a8c1db',Gold:'#f1e5c9',Lavender:'#cec8e3',Sage:'#bcc9b2',Silver:'#dedee3',Burgundy:'#6e2638',Glacier:'#c0d6df',Night:'#222938'};
+const modelsByFinish={
+'iPhone Air':['air','202509',{Black:'spaceblack',Blue:'skyblue',Gold:'lightgold',White:'cloudwhite'}],
+'iPhone 17':['17','202509',{Black:'black',Blue:'mistblue',White:'white',Sage:'sage',Lavender:'lavender'}],
+'iPhone Duo':['duo','202609',{Night:'night-sky',White:'star-white'}],
+'iPhone 18 Pro':['18-pro','202609',{Black:'black',Silver:'silver',Burgundy:'burgundy',Glacier:'glacier'}],
+'iPhone 16e':['16e','202502',{Black:'black',White:'white'}]
+};
+function finish(p,c){
+const model=p.name.split(' · ')[0].replace(/ Pro Max$/,' Pro');
+if(model==='iPhone 17 Pro')return Object.hasOwn(finishes,c)?finishes[c]:null;
+const entry=modelsByFinish[model];
+if(!entry||!Object.hasOwn(entry[2],c))return null;
+const [id,date,map]=entry;
+const file=id==='16e'?'iphone-16e-'+map[c]+'-select-'+date:'iphone-'+id+'-finish-select-'+map[c]+'-'+date;
+return [phonePaint[c],map[c]?'https://store.storeimages.cdn-apple.com/1/as-images.apple.com/is/'+file+'?wid=600&hei=750&fmt=png-alpha':null]
+}
 async function channel(req,s,env){
  const html=await (await fetch(origin+'/catalog.html',{cache:'no-store'})).text()
  const products=JSON.parse(html.match(/<script id="store-products" type="application\/json">([\s\S]*?)<\/script>/)[1]);
@@ -226,12 +245,15 @@ async function channel(req,s,env){
   const baseImage=new URL('/'+p.image,origin).href
   if(new URL(baseImage).origin!==origin)continue
   for(const v of p.variants)if(v.status==='in'&&v.price){
-   const [model,sim]=p.name.split(' · '),[memory,...rest]=v.name.split(' · '),color=rest.join(' · ')
+   const [model,sim]=p.name.split(' · '),[memory,...rest]=v.name.split(' · ')
    const phone=p.cat==='iPhone'||p.name.startsWith('iPhone')
-   const needsPhoto=!!(!v.image&&phone&&color&&!(model==='iPhone 17 Pro'&&color==='Orange'&&baseImage.includes('/iphonePro.png')))
-   const image=v.image?new URL('/'+v.image,origin).href:needsPhoto?'':baseImage
-   if(image&&new URL(image).origin!==origin)continue
-   const caption=phone?['📱 '+model,'','💾 '+memory,color?'🎨 '+color:null,sim?'📶 '+sim:null,'','💰 '+v.price,'','🔄 Возможен Trade-in'].filter(x=>x!==null).join('\n'):[p.name,v.name,v.price].filter(Boolean).join('\n')
+   const color=phone?rest[0]||'':rest.join(' · ')
+   const photo=phone&&color?finish(p,color)?.[1]:null
+   const needsPhoto=!!(phone&&color&&!photo&&!v.image)
+   const image=photo||(v.image?new URL('/'+v.image,origin).href:needsPhoto?'':baseImage)
+   if(image&&!photo&&new URL(image).origin!==origin)continue
+   const connection=rest[1]||sim||(p.note==='Только eSIM'?'eSIM':p.note?.includes('SIM + eSIM')?'SIM + eSIM':'')
+   const caption=phone?['📱 '+model,'','💾 '+memory,color?'🎨 '+color:null,connection?'📶 '+connection:null,'','💰 '+v.price,'','🔄 Возможен Trade-in'].filter(x=>x!==null).join('\n'):[p.name,v.name,v.price].filter(Boolean).join('\n')
    items.push({caption,image,needsPhoto,code:productCode(p),key:JSON.stringify([p.name,v.name,v.price,image])})
   }
  }

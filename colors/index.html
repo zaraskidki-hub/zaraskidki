@@ -1,0 +1,42 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>АЙСТОР · Цвет iPhone</title>
+<style>
+*{box-sizing:border-box}body{background:#f4f5f7;color:#19191d;font:16px system-ui;margin:0}main{max-width:500px;margin:auto;background:white;padding:18px;border-radius:24px}header,footer,section{display:flex;align-items:center;justify-content:space-between;gap:8px}header{max-width:490px;margin:14px auto;padding:0 16px;font-weight:800}small{font-weight:500;color:#606675}button,select{border:1px solid #dedee3;background:white;color:inherit;font:600 15px system-ui;border-radius:14px;padding:11px;cursor:pointer}select{font-size:23px;border:none;width:100%;padding:0}figure{margin:6px 0;position:relative;height:clamp(175px,31svh,320px)}img{height:100%;width:100%;object-fit:contain;position:absolute;opacity:0;transition:opacity .28s}img.active{opacity:1}section button{flex:1}button[aria-pressed=true],#buy{background:#19191d;color:white}#palette{text-align:center}#palette button{border-radius:50%;height:44px;width:44px;margin:6px 9px;border:4px solid white;box-shadow:0 0 0 1px #ddd}#palette [aria-pressed=true]{box-shadow:0 0 0 2px #1672e8}p{text-align:center;margin:4px 0 12px;font-weight:600}label{display:block;margin:12px 0 6px;color:#656570;font-size:14px}footer{border-top:1px solid #eee;margin-top:18px;padding-top:16px}strong{font-size:21px}#buy{padding:14px 20px}button:disabled{opacity:.45}aside{margin:16px 0;font-size:14px;line-height:1.6}aside div{padding:10px;background:#f5f5f7;border-radius:12px;margin-top:6px}aside button{float:right}@media(prefers-reduced-motion:reduce){img{transition:none}}
+</style><header>АЙСТОР <small>Демо · без оформления заказа</small></header><main>
+<select id="model" aria-label="Модель"><option>iPhone 17 Pro</option><option>iPhone 17 Pro Max</option></select>
+<figure id="photos"></figure><div id="palette"></div><p id="shade"></p>
+<label>Тип SIM</label><section id="sim"></section><label>Память</label><section id="mem"></section>
+<footer aria-live="polite"><div><strong id="price"></strong><br><small id="stock"></small></div><button id="buy">В корзину</button></footer><aside id="bag" aria-live="polite"></aside></main>
+<script>
+const $=id=>document.getElementById(id),cart=new Set()
+const colors={Blue:['Глубокий синий','#394760'],Orange:['Космический оранжевый','#ec8041'],Silver:['Серебристый','#e3e3e1']}
+const urls=["https://store.storeimages.cdn-apple.com/1/as-images.apple.com/is/iphone-17-pro-finish-select-deepblue-202509?wid=600&hei=750&fmt=png-alpha","https://store.storeimages.cdn-apple.com/1/as-images.apple.com/is/iphone-17-pro-finish-select-silver-202509?wid=600&hei=750&fmt=png-alpha","https://store.storeimages.cdn-apple.com/1/as-images.apple.com/is/iphone-17-pro-finish-select-cosmicorange-202509?wid=600&hei=750&fmt=png-alpha"]
+let color='Blue',memory='512 ГБ',type='eSIM',selected
+Object.keys(colors).forEach((c,i)=>{
+const img=new Image();img.alt='iPhone 17 Pro · '+colors[c][0];img.id=c
+img.src=urls[[0,2,1][i]];$('photos').append(img)
+const b=document.createElement('button');b.style.backgroundColor=colors[c][1];b.setAttribute('aria-label',colors[c][0]);b.onclick=()=>{color=c;render()};$('palette').append(b)
+})
+function choices(id,list,value,fn){
+$(id).replaceChildren(...[...new Set(list)].map(x=>{let b=document.createElement('button');b.textContent=x;b.setAttribute('aria-pressed',x===value);b.onclick=()=>{fn(x);render()};return b}))
+}
+function render(){
+const items=data.filter(p=>p.name.split(' · ')[0]===$('model').value)
+choices('sim',items.map(p=>p.name.split(' · ')[1]),type,x=>type=x)
+const p=items.find(x=>x.name.endsWith(' · '+type)),sizes=p.variants.map(v=>v.name.split(' · ')[0])
+if(!sizes.includes(memory))memory='512 ГБ'
+choices('mem',sizes,memory,x=>memory=x)
+Object.keys(colors).forEach((c,i)=>{$(c).className=c===color?'active':'';$('palette').children[i].setAttribute('aria-pressed',c===color)})
+$('shade').textContent=colors[color][0]
+const v=p.variants.find(v=>v.name===memory+' · '+color),ok=v?.status==='in'&&v.price
+$('price').textContent=v?.price||'—'
+$('stock').textContent=ok?'В наличии':v?.status==='road'?'В пути':'Нет в наличии'
+selected=ok?p.name+' · '+v.name+' · '+v.price:null
+$('buy').disabled=!ok||cart.has(selected)
+$('buy').textContent=cart.has(selected)?'В корзине':'В корзину'
+$('bag').textContent=cart.size?'Тестовая корзина':''
+for(const line of cart){let d=document.createElement('div'),b=document.createElement('button');b.textContent='×';b.setAttribute('aria-label','Удалить');b.onclick=()=>{cart.delete(line);render()};d.append(b,line);$('bag').append(d)}
+}
+$('model').onchange=render;$('buy').onclick=()=>{if(selected)cart.add(selected);render()}
+const data=[{"cat":"iPhone","brand":"Apple","name":"iPhone 17 Pro · eSIM","image":"assets/products/normalized/iphonePro.png?v=20260930-2","note":"Только eSIM","variants":[{"name":"256 ГБ · Orange","price":"","status":"out"},{"name":"256 ГБ · Blue","price":"","status":"out"},{"name":"256 ГБ · Silver","price":"","status":"out"},{"name":"512 ГБ · Orange","price":"115 000 ₽","status":"in"},{"name":"512 ГБ · Silver","price":"","status":"road"},{"name":"512 ГБ · Blue","price":"117 000 ₽","status":"in"}]},{"cat":"iPhone","brand":"Apple","name":"iPhone 17 Pro Max · eSIM","image":"assets/products/normalized/iphonePro.png?v=20260930-2","note":"Только eSIM","variants":[{"name":"256 ГБ · Orange","price":"101 000 ₽","status":"in"},{"name":"256 ГБ · Silver","price":"","status":"road"},{"name":"256 ГБ · Blue","price":"","status":"out"},{"name":"512 ГБ · Orange","price":"","status":"out"},{"name":"512 ГБ · Blue","price":"","status":"out"}]},{"cat":"iPhone","brand":"Apple","name":"iPhone 17 Pro · SIM + eSIM","image":"assets/products/normalized/iphonePro.png?v=20260930-2","note":"Физическая SIM + eSIM","variants":[{"name":"256 ГБ · Orange","price":"102 000 ₽","status":"in"},{"name":"256 ГБ · Blue","price":"106 000 ₽","status":"in"},{"name":"256 ГБ · Silver","price":"108 000 ₽","status":"in"},{"name":"512 ГБ · Orange","price":"119 000 ₽","status":"in"},{"name":"512 ГБ · Silver","price":"","status":"out"},{"name":"512 ГБ · Blue","price":"","status":"out"}]},{"cat":"iPhone","brand":"Apple","name":"iPhone 17 Pro Max · SIM + eSIM","image":"assets/products/normalized/iphonePro.png?v=20260930-2","note":"Физическая SIM + eSIM","variants":[{"name":"256 ГБ · Orange","price":"108 000 ₽","status":"in"},{"name":"256 ГБ · Silver","price":"117 000 ₽","status":"in"},{"name":"256 ГБ · Blue","price":"113 000 ₽","status":"in"},{"name":"512 ГБ · Orange","price":"129 000 ₽","status":"in"},{"name":"512 ГБ · Blue","price":"133 000 ₽","status":"in"},{"name":"512 ГБ · Silver","price":"","status":"out"},{"name":"1 ТБ · Blue","price":"","status":"out"}]}]
+render()
+</script></html>

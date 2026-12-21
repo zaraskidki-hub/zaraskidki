@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru">
-<head>
+<head><meta name="color-scheme" content="only light">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#050505">
@@ -19,7 +19,7 @@
     .empty{display:none;text-align:center;padding:90px 20px 140px;color:#8d8d93}.empty h2{font-size:36px;color:#fff;margin-bottom:12px}.legal{border-top:1px solid var(--line);padding:30px 0 40px;color:#777;font-size:12px;line-height:1.5}.legal-inner{display:flex;justify-content:space-between;gap:18px 24px;flex-wrap:wrap}.legal-notice{flex:0 0 100%;padding:13px 15px;border:1px solid rgba(255,255,255,.07);border-radius:14px;background:rgba(255,255,255,.025);color:#898990}.legal-notice strong{color:#c6c6cb}.legal a{color:#b4b4ba}
     .contact-dialog{width:min(520px,calc(100% - 28px));border:1px solid rgba(255,255,255,.16);border-radius:30px;padding:0;color:#fff;background:rgba(10,10,12,.95);box-shadow:0 40px 120px rgba(0,0,0,.8);backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px);overflow:hidden}.contact-dialog::backdrop{background:rgba(0,0,0,.76);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}.contact-dialog[open]{animation:contactIn .35s var(--ease)}@keyframes contactIn{from{opacity:0;transform:translateY(20px) scale(.96)}to{opacity:1;transform:none}}.contact-dialog-inner{padding:30px}.contact-dialog-top{display:flex;align-items:flex-start;justify-content:space-between;gap:18px}.contact-dialog h2{font-size:34px;letter-spacing:-.045em;line-height:1}.contact-dialog p{margin-top:10px;color:#9b9ba1;font-size:15px;line-height:1.45}.contact-close{width:38px;height:38px;flex:none;border:1px solid rgba(255,255,255,.12);border-radius:50%;background:rgba(255,255,255,.06);color:#fff;font-size:22px;cursor:pointer}.contact-options{display:grid;gap:10px;margin-top:25px}.contact-option{display:grid;grid-template-columns:48px 1fr auto;align-items:center;gap:14px;padding:14px;border:1px solid rgba(255,255,255,.1);border-radius:18px;background:rgba(255,255,255,.045);transition:.28s var(--ease)}.contact-option:hover{transform:translateY(-2px);border-color:rgba(255,255,255,.24);background:rgba(255,255,255,.09)}.contact-option-icon{width:48px;height:48px;border-radius:15px;display:grid;place-items:center;font-size:20px;font-weight:800;background:linear-gradient(145deg,#1d1d22,#0d0d10);box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}.contact-option.telegram .contact-option-icon{color:#39aee9}.contact-option.whatsapp .contact-option-icon{color:#46d36d}.contact-option.call .contact-option-icon{color:#ff4d59}.contact-option span{display:block}.contact-option strong{font-size:16px}.contact-option small{display:block;margin-top:3px;color:#85858b;font-size:12px}.contact-option-arrow{color:#777;font-size:20px}.contact-dialog-note{margin-top:18px!important;font-size:12px!important;text-align:center;color:#6f6f75!important}
     @media(max-width:980px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.catalog-head{padding-top:66px}}@media(max-width:650px){.wrap{width:min(100% - 24px,1240px)}.nav{height:60px}.tools{top:60px}.back{display:none}.nav-order{padding:9px 13px}.catalog-head{padding-top:56px}.catalog-head h1{font-size:56px}.grid{grid-template-columns:1fr;gap:14px}.card{min-height:520px;border-radius:24px}.visual{height:270px;padding:32px 26px 22px}.visual img{max-height:214px}.filters{margin-right:-12px}.results-line{align-items:flex-start;gap:12px}.results-line span:last-child{text-align:right}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
-  </style>
+  :root{color-scheme:only light}.finish{display:inline-block;vertical-align:middle;width:21px;height:21px;border-radius:50%;background:linear-gradient(var(--paint),var(--paint));box-shadow:inset 0 0 0 1px #0001;margin-right:6px}.colorPhoto{background:linear-gradient(white,white)!important}#detail .zoom.colorPhoto:not(.large) img{height:clamp(205px,32dvh,315px);margin:0}.palette{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.palette button{cursor:pointer;padding:7px;border-radius:14px;border:1px solid #ddd;background:white;color:#19191c;font:inherit}.palette [aria-pressed=true]{outline:2px solid #19191c}</style>
 </head>
 <body>
   <div class="grain" aria-hidden="true"></div>
@@ -1474,8 +1474,36 @@
     document.getElementById('skuCount').textContent=products.reduce((n,p)=>n+p.variants.length,0);
     filters.innerHTML=cats.map((c,i)=>`<button class="filter${i===0?' active':''}" data-cat="${c}">${c}</button>`).join('');
     const esc=s=>String(s).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
-    function card(p,i){const q=encodeURIComponent(`Здравствуйте! Интересует ${p.name}. Подскажите актуальное наличие и цену.`);return `<article class="card" style="animation-delay:${Math.min(i,8)*45}ms"><div class="visual" data-symbol="${symbols[p.cat]||'•'}"><span class="badge">Новый</span><span class="category">${esc(p.cat)}</span>${p.image?`<img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy" onerror="this.parentElement.classList.add('fallback')">`:`<span>Фото уточняется</span>`}</div><div class="card-body"><div class="brand">${esc(p.brand)}</div><h2>${esc(p.name)}</h2><p class="note">${esc(p.note)}</p><div class="variants">${p.variants.map(v=>`<div class="variant"><span class="variant-name">${esc(v.name)}</span>${v.status==='in'?`<span class="price">${esc(v.price)}</span>`:`<span class="status ${v.status}">${labels[v.status]}${v.status==='road'&&v.price?' · '+esc(v.price):''}</span>`}</div>`).join('')}</div><a class="buy" href="https://wa.me/79788425672?text=${q}" target="_blank" rel="noopener"><span>Уточнить наличие</span><span>↗</span></a></div></article>`}
-    function render(){const term=search.value.trim().toLowerCase();const list=products.filter(p=>(active==='Все'||p.cat===active)&&(!term||[p.name,p.brand,p.note,p.cat,...p.variants.flatMap(v=>[v.name,v.price])].join(' ').toLowerCase().includes(term)));grid.innerHTML=list.map(card).join('');empty.style.display=list.length?'none':'block';resultCount.textContent=`Показано моделей: ${list.length}`}
+    const finishes={Blue:['#394760',"https://store.storeimages.cdn-apple.com/1/as-images.apple.com/is/iphone-17-pro-finish-select-deepblue-202509?wid=600&hei=750&fmt=png-alpha"],Silver:['#dedee3',"https://store.storeimages.cdn-apple.com/1/as-images.apple.com/is/iphone-17-pro-finish-select-silver-202509?wid=600&hei=750&fmt=png-alpha"],Orange:['#ea8040',"https://store.storeimages.cdn-apple.com/1/as-images.apple.com/is/iphone-17-pro-finish-select-cosmicorange-202509?wid=600&hei=750&fmt=png-alpha"]};
+function finish(p,c){return /^iPhone 17 Pro( Max)?( · |$)/.test(p.name)&&Object.hasOwn(finishes,c)?finishes[c]:null}
+function dot(p,c){const f=finish(p,c);return f?'<i aria-hidden="true" class="finish" style="--paint:'+f[0]+'"></i>':''}
+function repaint(img,p,c){
+const f=finish(p,c);if(!img||!f)return;
+img.alt=p.name+' · '+c;
+img.parentElement.classList.add('colorPhoto');
+if(img.src===f[1])return;
+img.onerror=()=>{img.style.opacity=0;img.parentElement.title='Фото временно недоступно'};
+img.onload=()=>{img.style.opacity=1;img.parentElement.title='';if(!matchMedia('(prefers-reduced-motion: reduce)').matches)img.animate([{opacity:0},{opacity:1}],220)};
+img.style.opacity=0;img.src=f[1]
+}
+function palette(p){
+const colors=[...new Set(p.variants.map(v=>v.name.split(' · ')[1]).filter(c=>finish(p,c)))];
+return colors.length?'<div class="palette">'+colors.map(c=>'<button data-finish="'+c+'">'+dot(p,c)+c+'</button>').join('')+'</div>':''
+}
+function bindColors(list,term){
+grid.querySelectorAll('.card').forEach((card,i)=>{
+const buttons=[...card.querySelectorAll('[data-finish]')];if(!buttons.length)return;
+const p=list[i];
+for(const b of buttons)b.onclick=()=>{
+for(const other of buttons)other.setAttribute('aria-pressed',other===b);
+repaint(card.querySelector('img'),p,b.dataset.finish)
+};
+const activeColor=p.variants.find(v=>v.status==='in')?.name.split(' · ')[1];
+(buttons.find(b=>term.includes(b.dataset.finish.toLowerCase()))||buttons.find(b=>b.dataset.finish===activeColor)||buttons[0]).onclick()
+})
+}
+function card(p,i){const q=encodeURIComponent(`Здравствуйте! Интересует ${p.name}. Подскажите актуальное наличие и цену.`);return `<article class="card" style="animation-delay:${Math.min(i,8)*45}ms"><div class="visual" data-symbol="${symbols[p.cat]||'•'}"><span class="badge">Новый</span><span class="category">${esc(p.cat)}</span>${p.image?`<img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy" onerror="this.parentElement.classList.add('fallback')">`:`<span>Фото уточняется</span>`}</div><div class="card-body"><div class="brand">${esc(p.brand)}</div><h2>${esc(p.name)}</h2><p class="note">${esc(p.note)}</p>${palette(p)}<div class="variants">${p.variants.map(v=>`<div class="variant"><span class="variant-name">${esc(v.name)}</span>${v.status==='in'?`<span class="price">${esc(v.price)}</span>`:`<span class="status ${v.status}">${labels[v.status]}${v.status==='road'&&v.price?' · '+esc(v.price):''}</span>`}</div>`).join('')}</div><a class="buy" href="https://wa.me/79788425672?text=${q}" target="_blank" rel="noopener"><span>Уточнить наличие</span><span>↗</span></a></div></article>`}
+    function render(){const term=search.value.trim().toLowerCase();const list=products.filter(p=>(active==='Все'||p.cat===active)&&(!term||[p.name,p.brand,p.note,p.cat,...p.variants.flatMap(v=>[v.name,v.price])].join(' ').toLowerCase().includes(term)));grid.innerHTML=list.map(card).join('');bindColors(list,term);empty.style.display=list.length?'none':'block';resultCount.textContent=`Показано моделей: ${list.length}`}
     filters.addEventListener('click',e=>{const b=e.target.closest('.filter');if(!b)return;active=b.dataset.cat;filters.querySelectorAll('.filter').forEach(x=>x.classList.toggle('active',x===b));render()});search.addEventListener('input',render);render();
     const contactDialog=document.getElementById('contactDialog'),contactWhatsApp=document.getElementById('contactWhatsApp');document.addEventListener('click',e=>{const link=e.target.closest('a[href^="https://wa.me/"],a[href^="tel:"]');if(!link||link.closest('.contact-dialog'))return;e.preventDefault();const href=link.getAttribute('href');if(href.startsWith('https://wa.me/'))contactWhatsApp.href=href;if(typeof contactDialog.showModal==='function')contactDialog.showModal();else contactDialog.setAttribute('open','')});contactDialog.querySelector('.contact-close').addEventListener('click',()=>contactDialog.close());contactDialog.addEventListener('click',e=>{if(e.target===contactDialog)contactDialog.close()});contactDialog.querySelectorAll('.contact-option').forEach(link=>link.addEventListener('click',()=>contactDialog.close()));
   </script>

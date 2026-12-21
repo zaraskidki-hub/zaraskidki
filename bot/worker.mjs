@@ -10,6 +10,7 @@ const buttons = [
 export default {
   async fetch(request,env) {
     const path = new URL(request.url).pathname;
+    if(path==='/publisher')return composer(request,env).catch(()=>fail('Ошибка конструктора',503))
     if(path==='/orders')return orders(request,env).catch(()=>reply('Не удалось обработать заявку.',503));
     if(path==='/ready' && request.method==='GET'){
       if(!botToken(env))return Response.json({ready:false,stage:'runtime-secret'},{headers});
@@ -31,13 +32,17 @@ export default {
       const res=Response.json(ready?{ready}:{ready,stage},{headers:{...headers,'Cache-Control':'public,max-age=20'}});
       await cache.put(key,res.clone());return res;
     }
-    if (path === '/health' && request.method === 'GET') return Response.json({service:'Istore82ShopBot',version:2});
+    if (path === '/health' && request.method === 'GET') return Response.json({service:'Istore82ShopBot',version:3});
     if (path !== '/telegram' || request.method !== 'POST') return new Response(null,{status:404});
     const update = await request.json().catch(()=>null);
     const msg = update?.message;
     if (msg?.chat?.type !== 'private' || msg.from?.is_bot || !Number.isSafeInteger(msg.chat.id)
-        || msg.chat.id !== msg.from?.id || !/^\/(start|menu|help|admin)(@Istore82ShopBot)?(?:\s|$)/i.test(msg.text||'')) {
+        || msg.chat.id !== msg.from?.id || !/^\/(start|menu|help|admin|post)(@Istore82ShopBot)?(?:\s|$)/i.test(msg.text||'')) {
       return new Response(null,{status:204});
+    }
+    if(/^\/post/i.test(msg.text)){
+      if(msg.from.username?.toLowerCase()!=='istore_crimea'||msg.from.id!==await owner(env))return new Response(null,{status:204});
+      return Response.json({method:'sendMessage',chat_id:msg.chat.id,text:'Тестовый режим. Отправка в канал отключена.',reply_markup:{inline_keyboard:[[{text:'📢 Создать публикацию',web_app:{url:'https://istore82-shop.edemkemalov13.workers.dev/publisher'}}]]}});
     }
     if(/^\/admin/i.test(msg.text)){
       if(msg.from.username?.toLowerCase()!=='istore_crimea'||msg.from.id!==await owner(env))return new Response(null,{status:204});
@@ -192,3 +197,27 @@ export class Orders {
  }
 }
 
+
+const page="<!doctype html><html lang=\"ru\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Публикации</title>\n<style>body{font:16px system-ui;background:#f4f4f6;color:#19191b;margin:20px auto;padding:0 16px 60px;max-width:540px}button,select,textarea,input[type=file],section{box-sizing:border-box;width:100%;padding:14px;border:0;border-radius:15px;background:white;color:inherit;font:inherit;margin:6px 0}button{background:#19191b;color:white;font-weight:600}button:disabled{opacity:.5}label{display:block;padding:9px}input{accent-color:#19191b}img,video{width:100%;border-radius:13px}article{white-space:pre-wrap;overflow-wrap:anywhere;margin:14px 0}nav{display:grid;grid-template-columns:1fr 1fr;gap:5px}nav span{background:#eeeef2;text-align:center;padding:10px;border-radius:10px;font-size:14px}#send{background:#15764b}#msg{color:#982320}nav span{overflow-wrap:anywhere}nav span:last-child:nth-child(odd){grid-column:1/-1}nav .buy{background:#167645;color:white}nav .chat{background:#1864bd;color:white}</style>\n<script src=\"https://telegram.org/js/telegram-web-app.js?65\"></script>\n<h2>АЙСТОР · Публикации</h2>Тест · отправка в @istorecrimea отключена\n<p id=\"msg\">Проверяем доступ…</p>\n<div id=\"editor\" hidden>\n<select id=\"mode\"><option>Из каталога</option><option>Своё фото или видео</option></select>\n<input hidden id=\"file\" type=\"file\" accept=\"image/jpeg,image/png,video/mp4\">\n<select id=\"product\"></select>\n<textarea id=\"caption\" rows=\"5\" maxlength=\"1024\" placeholder=\"Текст публикации\"></textarea>\n<section id=\"choices\"></section><button id=\"review\">Предпросмотр</button></div>\n<section id=\"preview\" hidden><div id=\"media\"></div><article></article><nav></nav>\n<button id=\"back\">Изменить</button></section>\n<script>\nconst $=id=>document.getElementById(id),tg=window.Telegram?.WebApp\ntg?.ready();tg?.expand()\nlet catalog,local\nasync function api(){\n const r=await fetch('/publisher',{method:'POST',headers:{'X-Telegram-Init':tg?.initData||''}})\n const result=await r.json()\n if(!r.ok)throw Error(result.error)\n return result\n}\nfunction message(t){$('msg').textContent=t;window.scrollTo(0,0)}\nfunction change(){\n const manual=$('mode').selectedIndex===1\n $('file').hidden=!manual\n $('product').replaceChildren(new Option(manual?'Без привязки к товару':'Выберите товар',''))\n catalog.items.forEach(p=>$('product').add(new Option(p.caption.replaceAll('\\n',' · '),p.key)))\n $('caption').value=''\n pick()\n}\nfunction pick(){\n const p=catalog.items.find(x=>x.key===$('product').value)\n if(!$('mode').selectedIndex)$('caption').value=p?.caption||''\n const order=$('mode').selectedIndex===1&&!p\n $('buy').parentElement.lastChild.textContent=order?' Заказать':' Купить'\n $('buy').disabled=!p&&!order\n $('buy').checked=!!p||order\n}\n$('mode').onchange=change\n$('product').onchange=pick\napi().then(c=>{\n catalog=c\n for(const [id,text] of Object.entries(c.labels)){\n const l=document.createElement('label'),b=document.createElement('input')\n b.type='checkbox';b.id=id;b.checked=['chat','shop'].includes(id)\n l.append(b,' '+text);$('choices').append(l)\n }\n change();message('');$('editor').hidden=false\n}).catch(()=>message('Откройте раздел через /post с аккаунта владельца.'))\n$('review').onclick=()=>{\n const file=$('file').files[0],manual=$('mode').selectedIndex,p=catalog.items.find(x=>x.key===$('product').value)\n if(manual&&(!file||!['image/jpeg','image/png','video/mp4'].includes(file.type)||file.size>9000000))return message('Выберите JPEG, PNG или MP4 до 9 МБ.')\n if(!manual&&!p)return message('Выберите товар')\n const text=$('caption').value.trim(),ids=Object.keys(catalog.labels).filter(k=>$(k).checked)\n if(!text||!ids.length)return message('Добавьте текст и хотя бы одну кнопку')\n if(local)URL.revokeObjectURL(local)\n const el=document.createElement(manual&&file.type==='video/mp4'?'video':'img')\n el.controls=true;el.src=manual?(local=URL.createObjectURL(file)):p.image\n $('media').replaceChildren(el)\n document.querySelector('article').textContent=text\n document.querySelector('nav').replaceChildren(...ids.map(k=>{const b=document.createElement('span');b.className=k;b.textContent=k==='buy'&&manual&&!p?'Заказать':catalog.labels[k];return b}))\n $('editor').hidden=true;$('preview').hidden=false;message('Предпросмотр · отправка отключена')\n}\n$('back').onclick=()=>{$('editor').hidden=false;$('preview').hidden=true;message('')}\n</script></html>"
+const labels={buy:'Купить',chat:'Написать менеджеру',shop:'🛍 Открыть магазин',trade:'🔄 Trade-in',repair:'🛠 Записаться на ремонт',site:'🌐 Перейти на сайт'}
+const fail=(error,status=400)=>Response.json({error},{status})
+async function composer(req,env){
+ if(req.method==='GET')return new Response(page,{headers:{'Content-Type':'text/html;charset=utf-8','Cache-Control':'no-store'}})
+ if(req.method!=='POST'||req.headers.get('Origin')!==new URL(req.url).origin)return fail('Нет доступа',403)
+ const user=await auth(req.headers.get('X-Telegram-Init'),botToken(env))
+ if(user?.username?.toLowerCase()!=='istore_crimea'||user.id!==await owner(env))return fail('Нет доступа',403)
+ if(req.headers.has('Content-Type')||+req.headers.get('Content-Length')>0)return fail('Публикация отключена',405)
+ const html=await (await fetch(origin+'/catalog.html',{cache:'no-store'})).text()
+ const products=JSON.parse(html.match(/<script id="store-products" type="application\/json">([\s\S]*?)<\/script>/)[1]);
+ const items=[]
+ for(const p of products){
+  if(!p.image)continue
+  const image=new URL('/'+p.image,origin).href
+  if(new URL(image).origin!==origin)continue
+  for(const v of p.variants)if(v.status==='in'&&v.price){
+   const caption=[p.name,v.name,v.price].filter(Boolean).join('\n')
+   items.push({caption,image,key:JSON.stringify([p.name,v.name,v.price,image])})
+  }
+ }
+ return Response.json({items,labels},{headers:{"Cache-Control":"no-store"}})
+}

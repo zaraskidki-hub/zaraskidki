@@ -1203,6 +1203,21 @@
  {
   "cat": "Dyson",
   "brand": "Dyson",
+  "name": "Dyson HS08",
+  "image": "assets/products/normalized/dyson-hs08-red-velvet.jpg",
+  "note": "Акция · Стайлер для волос",
+  "promo": true,
+  "variants": [
+   {
+    "name": "Red Velvet",
+    "price": "36 990 ₽",
+    "status": "in"
+   }
+  ]
+ },
+ {
+  "cat": "Dyson",
+  "brand": "Dyson",
   "name": "Dyson HS09",
   "image": "assets/products/normalized/dysonHS09.png?v=20260930-2",
   "note": "Стайлер для волос",
@@ -1525,7 +1540,7 @@ const activeColor=p.variants.find(v=>v.status==='in')?.name.split(' · ')[1];
 (buttons.find(b=>term.includes(b.dataset.finish.toLowerCase()))||buttons.find(b=>b.dataset.finish===activeColor)||buttons[0]).onclick()
 })
 }
-function card(p,i){const q=encodeURIComponent(`Здравствуйте! Интересует ${p.name}. Подскажите актуальное наличие и цену.`);return `<article class="card" style="animation-delay:${Math.min(i,8)*45}ms"><div class="visual" data-symbol="${symbols[p.cat]||'•'}"><span class="badge">Новый</span><span class="category">${esc(p.cat)}</span>${p.image?`<img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy" onerror="this.parentElement.classList.add('fallback')">`:`<span>Фото уточняется</span>`}</div><div class="card-body"><div class="brand">${esc(p.brand)}</div><h2>${esc(p.name)}</h2><p class="note">${esc(p.note)}</p>${palette(p)}<div class="variants">${p.variants.map(v=>`<div class="variant"><span class="variant-name">${esc(v.name)}</span>${v.status==='in'?`<span class="price">${esc(v.price)}</span>`:`<span class="status ${v.status}">${labels[v.status]}${v.status==='road'&&v.price?' · '+esc(v.price):''}</span>`}</div>`).join('')}</div><a class="buy" href="https://wa.me/79788425672?text=${q}" target="_blank" rel="noopener"><span>Уточнить наличие</span><span>↗</span></a></div></article>`}
+function card(p,i){const q=encodeURIComponent(`Здравствуйте! Интересует ${p.name}. Подскажите актуальное наличие и цену.`);return `<article class="card" style="animation-delay:${Math.min(i,8)*45}ms"><div class="visual" data-symbol="${symbols[p.cat]||'•'}"><span class="badge"${p.promo?' style="background:#ba1126"':''}>${p.promo?'Акция':'Новый'}</span><span class="category">${esc(p.cat)}</span>${p.image?`<img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy" onerror="this.parentElement.classList.add('fallback')">`:`<span>Фото уточняется</span>`}</div><div class="card-body"><div class="brand">${esc(p.brand)}</div><h2>${esc(p.name)}</h2><p class="note">${esc(p.note)}</p>${palette(p)}<div class="variants">${p.variants.map(v=>`<div class="variant"><span class="variant-name">${esc(v.name)}</span>${v.status==='in'?`<span class="price">${esc(v.price)}</span>`:`<span class="status ${v.status}">${labels[v.status]}${v.status==='road'&&v.price?' · '+esc(v.price):''}</span>`}</div>`).join('')}</div><a class="buy" href="https://wa.me/79788425672?text=${q}" target="_blank" rel="noopener"><span>Уточнить наличие</span><span>↗</span></a></div></article>`}
     function render(){const term=search.value.trim().toLowerCase();const list=products.filter(p=>(active==='Все'||p.cat===active)&&(!term||[p.name,p.brand,p.note,p.cat,...p.variants.flatMap(v=>[v.name,v.price])].join(' ').toLowerCase().includes(term)));grid.innerHTML=list.map(card).join('');bindColors(list,term);empty.style.display=list.length?'none':'block';resultCount.textContent=`Показано моделей: ${list.length}`}
     filters.addEventListener('click',e=>{const b=e.target.closest('.filter');if(!b)return;active=b.dataset.cat;filters.querySelectorAll('.filter').forEach(x=>x.classList.toggle('active',x===b));render()});search.addEventListener('input',render);render();
     const contactDialog=document.getElementById('contactDialog'),contactWhatsApp=document.getElementById('contactWhatsApp');document.addEventListener('click',e=>{const link=e.target.closest('a[href^="https://wa.me/"],a[href^="tel:"]');if(!link||link.closest('.contact-dialog'))return;e.preventDefault();const href=link.getAttribute('href');if(href.startsWith('https://wa.me/'))contactWhatsApp.href=href;if(typeof contactDialog.showModal==='function')contactDialog.showModal();else contactDialog.setAttribute('open','')});contactDialog.querySelector('.contact-close').addEventListener('click',()=>contactDialog.close());contactDialog.addEventListener('click',e=>{if(e.target===contactDialog)contactDialog.close()});contactDialog.querySelectorAll('.contact-option').forEach(link=>link.addEventListener('click',()=>contactDialog.close()));

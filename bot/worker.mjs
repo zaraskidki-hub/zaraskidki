@@ -32,7 +32,7 @@ export default {
       const res=Response.json(ready?{ready}:{ready,stage},{headers:{...headers,'Cache-Control':'public,max-age=20'}});
       await cache.put(key,res.clone());return res;
     }
-    if (path === '/health' && request.method === 'GET') return Response.json({service:'Istore82ShopBot',version:6});
+    if (path === '/health' && request.method === 'GET') return Response.json({service:'Istore82ShopBot',version:7});
     if (path !== '/telegram' || request.method !== 'POST') return new Response(null,{status:404});
     const update = await request.json().catch(()=>null);
     const msg = update?.message;
@@ -78,9 +78,8 @@ async function api(env,method,data={}){
  const timer=setTimeout(()=>controller.abort(),10000);
  try{
  const r=await fetch('https://api.telegram.org/bot'+botToken(env)+'/'+method,{method:'POST',redirect:'manual',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:controller.signal});
- if(!r.ok)throw Object.assign(Error('Telegram'),{code:r.status});
- const j=await r.json();
- if(!j.ok)throw Object.assign(Error('Telegram'),{code:j.error_code});
+ const j=await r.json().catch(()=>null);
+ if(!r.ok||!j?.ok)throw Object.assign(Error('Telegram'),{code:j?.error_code||r.status,reason:j?.description,wait:j?.parameters?.retry_after});
  return j.result;
  }finally{clearTimeout(timer)}
 }
@@ -117,6 +116,21 @@ async function summary(d){
  const money=x=>x.toLocaleString('ru-RU')+' ₽';
  return lines.join('\n')+'\nИтого: '+money(lo)+(hi!==lo?' – '+money(hi):'')+'\n'+d.delivery+' · без стоимости доставки';
 }
+function noticeError(e){
+ const reason=String(e.reason||'')
+ if(/blocked by the user/i.test(reason))return 'Клиент заблокировал бота.'
+ if(/initiate conversation/i.test(reason))return 'Клиенту нужно открыть бота и нажать «Старт».'
+ if(/chat not found/i.test(reason))return 'Telegram не нашёл чат. Попросите клиента открыть бота и нажать «Старт».'
+ if(/user is deactivated/i.test(reason))return 'Аккаунт клиента деактивирован.'
+ if(e.code===429)return 'Telegram временно ограничил отправку сообщений.'
+ if(e.code===403)return 'Telegram запретил боту писать в этот чат (403).'
+ if(e.name==='AbortError')return 'Telegram не ответил за 10 секунд. Сообщение могло дойти.'
+ if(!e.code||e.code>=500)return 'Нет подтверждения от Telegram. Сообщение могло дойти.'
+ return 'Ошибка Telegram ('+e.code+').'
+}
+function notice(o){
+ return {notified:!!o.notified,attempt:o.attempt||0,notice:o.notified?'Telegram принял сообщение для клиента.':o.notice||'Отправка не подтверждена. Проверьте чат перед повтором.',contact:o.contact?.[0]?.[0]?.url}
+}
 const status={accept:'принят',cancel:'отменён'};
 export class Orders {
  constructor(ctx,env){this.s=ctx.storage;this.env=env;this.tail=Promise.resolve()}
@@ -140,7 +154,7 @@ export class Orders {
      for(const [key,v] of batch){
        cursor=key;
        if(v.manager!==u.id||v.now<since)continue;
-       rows.push({id:key.slice(2),num:v.num,now:v.now,state:v.state||'new',details:v.details,paid:v.paid,paidAt:v.paidAt,contact:v.contact?.[0]?.[0]?.url});
+       rows.push({id:key.slice(2),num:v.num,now:v.now,state:v.state||'new',details:v.details,paid:v.paid,paidAt:v.paidAt,...notice(v)});
      }
      if(batch.size<250)break;
    }
@@ -155,18 +169,39 @@ export class Orders {
    return reply('Продажа учтена');
  }
  const send=(chat_id,text,extra={})=>api(env,'sendMessage',{chat_id,text,...extra});
- if(['accept','cancel'].includes(d.action)){
+ if(['accept','cancel','checkOrder','retryNotice'].includes(d.action)){
  if(!old||old.manager!==u.id||await owner(env)!==u.id)return reply('Нет доступа к заказу.',403);
- if(old.state&&old.state!==d.action)return reply('Заказ уже '+status[old.state]+'.',409);
- old.state=d.action;
- await s.put(k,old);
- const text='Заказ №'+old.num+' '+status[old.state]+'.';
- if(!old.notified){
- try{await send(old.buyer,text);old.notified=true;await s.put(k,old)}
- catch{return reply(text+' Не удалось уведомить клиента. Напишите ему лично.',502)}
+ const result=()=>{
+ const title=old.state?'Заказ №'+old.num+' '+status[old.state]:'Заказ №'+old.num;
+ const info=notice(old);
+ return Response.json({...info,paid:!!old.paid,state:old.state||'new',title,message:old.state?title+'. '+info.notice:title},{headers})
+ };
+ if(d.action==='checkOrder')return result();
+ const retry=d.action==='retryNotice';
+ if(retry){
+   if(!old.state||old.paid)return reply('Повтор недоступен для этого заказа.',409);
+   if(old.notified||d.attempt!==(old.attempt||0))return result();
+   if(old.retryAt>Date.now())return reply('Повторите через '+Math.ceil((old.retryAt-Date.now())/1000)+' сек.',429)
+ }else{
+   if(old.state&&old.state!==d.action)return reply('Заказ уже '+status[old.state]+'.',409);
+   if(old.state)return result();
+   old.state=d.action;
  }
- await api(env,'editMessageReplyMarkup',{chat_id:u.id,message_id:old.mid,reply_markup:{inline_keyboard:[[{text:text,web_app:{url:origin+'/app/?action='+old.state+'&id='+d.id}}],...old.contact]}}).catch(()=>{});
- return reply(text+' Клиент уведомлён.');
+ const text='Заказ №'+old.num+' '+status[old.state]+'.';
+ old.attempt=(old.attempt||0)+1;
+ old.notice='Отправка не подтверждена. Проверьте чат перед повтором.';
+ await s.put(k,old);
+ try{
+   await send(old.buyer,text);
+   old.notified=true;
+   delete old.notice;
+ }catch(e){
+   old.notice=noticeError(e);
+   old.retryAt=Date.now()+(Number.isSafeInteger(e.wait)?e.wait:0)*1000
+ }
+ try{await s.put(k,old)}catch{return reply('Статус заказа сохранён. Проверьте чат перед повтором.',503)}
+ await api(env,'editMessageReplyMarkup',{chat_id:u.id,message_id:old.mid,reply_markup:{inline_keyboard:[[{text:text,web_app:{url:origin+'/app/?action='+old.state+'&id='+d.id}}],...(old.contact||[])]}}).catch(()=>{});
+ return result();
  }
  if(d.action!=='order')return reply('Ошибка действия',400);
  if(old)return old.buyer===u.id?reply('Заказ №'+old.num+' уже зарегистрирован.'):reply('Ошибка номера',409);

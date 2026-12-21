@@ -205,13 +205,14 @@ if(!d.open){d.showModal();d.scrollTop=0}
 }
 
 const server='https://istore82-shop.edemkemalov13.workers.dev';
-async function submitOrder(data,out,button){
+async function submitOrder(data,out,button,onResult){
  button.disabled=true;
  out.textContent='Отправляем…';
  try{
  const res=await fetch(server+'/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,init:window.Telegram.WebApp.initData})});
  const json=await res.json();
  out.textContent=json.message;
+ if(res.ok&&onResult)onResult(json);
  return res.ok;
  }catch{out.textContent='Ответ не получен. Проверьте чат с ботом перед повторной отправкой.';return false}
  finally{button.disabled=false}
@@ -255,8 +256,30 @@ window.addEventListener('load',()=>{
  const [yes,no]=dialog.querySelectorAll('button');
  dialog.querySelector('h2').textContent=(action==='accept'?'Принять':'Отменить')+' заказ'+(p.get('num')?' №'+p.get('num'):'')+'?';
  no.onclick=()=>dialog.close();
- yes.onclick=async()=>{if(await submitOrder({action,id},dialog.querySelector('p'),yes))yes.remove()};
- dialog.showModal();
+ const out=dialog.querySelector('p'),heading=dialog.querySelector('h2')
+ const retry=document.createElement('button'),link=document.createElement('a')
+ retry.className=link.className='wide'
+ retry.textContent='Повторить уведомление';link.textContent='Написать клиенту ↗'
+ retry.style.display=link.style.display=yes.style.display='none'
+ no.before(retry,link)
+ function show(r){
+  if(r.state==='new'){
+    out.textContent='';yes.style.display='block'
+    yes.onclick=()=>submitOrder({action,id},out,yes,show)
+    return
+  }
+  yes.remove()
+  heading.textContent=r.title
+  out.textContent=r.notice
+  if(/^(https:\/\/t\.me\/\w+|tg:\/\/user\?id=\d+)$/.test(r.contact)){
+   link.href=r.contact;link.style.display='block'
+  }
+  retry.style.display=r.notified||r.paid?'none':'block'
+  retry.onclick=()=>{if(window.confirm('Повторить уведомление? Если сообщение уже доставлено, клиент получит его ещё раз.'))submitOrder({action:'retryNotice',id,attempt:r.attempt},out,retry,show)}
+ }
+ dialog.showModal()
+ out.textContent='Проверяем статус…'
+ submitOrder({action:'checkOrder',id},out,yes,show)
 });
 
 let delivery='Самовывоз';
@@ -338,8 +361,9 @@ window.addEventListener('load',async()=>{
  function renderOrders(){
  const match=rows.filter(r=>(!filter.value||state(r)===filter.value)&&('№'+r.num+' '+(r.details||'')).toLowerCase().includes(query.value.trim().toLowerCase()));
  list.innerHTML=match.map(r=>{
- const link=/^(https:\/\/t\.me\/\w+|tg:\/\/user\?id=\d+)$/.test(r.contact)?'<a href="'+esc(r.contact)+'">Клиент ↗</a>':'';
+ const link=/^(https:\/\/t\.me\/\w+|tg:\/\/user\?id=\d+)$/.test(r.contact)?'<a href="'+esc(r.contact)+'">Написать клиенту ↗</a>':'';
  return '<section data-oid="'+esc(r.id)+'"><div class="row"><b>№'+r.num+' · '+labels[state(r)]+'</b><small>'+date(r.now)+'</small></div><p>'+esc(r.details||'Состав заказа смотри в чате с ботом.')+'</p>'+link+
+ (r.state!=='new'&&!r.notified&&r.notice?'<p>'+esc(r.notice)+'</p>'+(r.paid?'':'<button data-decision="retryNotice">Повторить уведомление</button>'):'')+
  (state(r)==='new'?'<button class="primary" data-decision="accept">Принять</button><button class="red" data-decision="cancel">Отменить</button>':'')+
  (state(r)==='accept'?'<form><label>Фактически получено, ₽<input type="number" min="1" max="99999999" required inputmode="numeric" step="1"></label><button class="primary">Оплачен и выдан</button></form>':'')+
  (r.paid?'<p>'+money(r.paid)+' · '+date(r.paidAt)+'</p>':'')+'</section>';
@@ -362,7 +386,7 @@ window.addEventListener('load',async()=>{
  async function decide(el,action,paid){
  if(busy)return;
  const id=el.closest('section').dataset.oid,r=rows.find(x=>x.id===id);
- const title=action==='sold'?'Учесть продажу на '+money(paid):action==='accept'?'Принять заказ':'Отменить заказ';
+ const title=action==='retryNotice'?'Повторить уведомление':action==='sold'?'Учесть продажу на '+money(paid):action==='accept'?'Принять заказ':'Отменить заказ';
  if(!el.dataset.confirmed||el.dataset.confirmed!==title){
  el.dataset.confirmed=title;el.textContent='Подтвердить · '+title+' №'+r.num;
  setTimeout(()=>{if(el.isConnected){delete el.dataset.confirmed;el.textContent=action==='sold'?'Оплачен и выдан':title}},8000);
@@ -370,7 +394,7 @@ window.addEventListener('load',async()=>{
  }
  busy=true;
  const out=document.createElement('p');el.after(out);
- const ok=await submitOrder({action,id,paid},out,el);
+ const ok=await submitOrder({action,id,paid,attempt:r.attempt},out,el);
  busy=false;if(ok)await refresh();
  }
  list.onclick=e=>{if(e.target.dataset.decision)decide(e.target,e.target.dataset.decision)};

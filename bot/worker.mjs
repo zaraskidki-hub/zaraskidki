@@ -32,7 +32,7 @@ export default {
       const res=Response.json(ready?{ready}:{ready,stage},{headers:{...headers,'Cache-Control':'public,max-age=20'}});
       await cache.put(key,res.clone());return res;
     }
-    if (path === '/health' && request.method === 'GET') return Response.json({service:'Istore82ShopBot',version:7});
+    if (path === '/health' && request.method === 'GET') return Response.json({service:'Istore82ShopBot',version:9});
     if (path !== '/telegram' || request.method !== 'POST') return new Response(null,{status:404});
     const update = await request.json().catch(()=>null);
     const msg = update?.message;
@@ -116,10 +116,13 @@ async function summary(d){
  const money=x=>x.toLocaleString('ru-RU')+' ₽';
  return lines.join('\n')+'\nИтого: '+money(lo)+(hi!==lo?' – '+money(hi):'')+'\n'+d.delivery+' · без стоимости доставки';
 }
+function permissionDenied(e){
+ return /initiate conversation|chat not found|blocked by the user/i.test(e.reason||'')
+}
 function noticeError(e){
  const reason=String(e.reason||'')
  if(/blocked by the user/i.test(reason))return 'Клиент заблокировал бота.'
- if(/initiate conversation/i.test(reason))return 'Клиенту нужно открыть бота и нажать «Старт».'
+ if(/initiate conversation/i.test(reason))return 'Telegram не дал боту написать клиенту. Клиент может разрешить сообщения в корзине или запустить бота.'
  if(/chat not found/i.test(reason))return 'Telegram не нашёл чат. Попросите клиента открыть бота и нажать «Старт».'
  if(/user is deactivated/i.test(reason))return 'Аккаунт клиента деактивирован.'
  if(e.code===429)return 'Telegram временно ограничил отправку сообщений.'
@@ -169,6 +172,29 @@ export class Orders {
    return reply('Продажа учтена');
  }
  const send=(chat_id,text,extra={})=>api(env,'sendMessage',{chat_id,text,...extra});
+ if(d.action==='enableNotice'){
+   if(!old||old.buyer!==u.id)return reply('Нет доступа',403);
+   if(old.paid||old.now<Date.now()-86400000)return reply('Уточните статус у менеджера.',409);
+   if(old.state){
+     if(old.notified)return reply('Статус уже отправлен.');
+     if(!old.denied||old.retryAt>Date.now())return reply('Уточните статус у менеджера.',409);
+   }else if(!old.receiptDenied)return reply('Проверьте чат с ботом.');
+   if(old.nextCheck>Date.now())return reply('Повторите через несколько секунд.',429);
+   old.nextCheck=Date.now()+5000;
+   if(old.state){old.attempt=(old.attempt||0)+1;delete old.denied;delete old.notice}
+   delete old.receiptDenied;
+   await s.put(k,old);
+   try{
+     await send(u.id,old.state?'Заказ №'+old.num+' '+status[old.state]+'.':'Заявка №'+old.num+' передана менеджеру. Дождитесь подтверждения.');
+   }catch(e){
+     if(old.state){old.notice=noticeError(e);old.denied=permissionDenied(e)}
+     else old.receiptDenied=permissionDenied(e);
+     await s.put(k,old);
+     return reply('Отправка не подтверждена. Проверьте чат с ботом.',409);
+   }
+   if(old.state){old.notified=true;await s.put(k,old)}
+   return reply('Статус отправлен в Telegram.');
+ }
  if(['accept','cancel','checkOrder','retryNotice'].includes(d.action)){
  if(!old||old.manager!==u.id||await owner(env)!==u.id)return reply('Нет доступа к заказу.',403);
  const result=()=>{
@@ -188,6 +214,7 @@ export class Orders {
    old.state=d.action;
  }
  const text='Заказ №'+old.num+' '+status[old.state]+'.';
+ delete old.denied;
  old.attempt=(old.attempt||0)+1;
  old.notice='Отправка не подтверждена. Проверьте чат перед повтором.';
  await s.put(k,old);
@@ -196,6 +223,7 @@ export class Orders {
    old.notified=true;
    delete old.notice;
  }catch(e){
+   old.denied=permissionDenied(e);
    old.notice=noticeError(e);
    old.retryAt=Date.now()+(Number.isSafeInteger(e.wait)?e.wait:0)*1000
  }
@@ -221,7 +249,11 @@ export class Orders {
  await s.put(k,{manager,buyer:u.id,num,mid:result.message_id,contact,now,details});
  const note='Заявка №'+num+' передана менеджеру. Дождитесь подтверждения.';
  try{await send(u.id,note+'\n\n'+details);return reply(note)}
- catch{return reply(note+' Чтобы получать уведомления, нажмите /start в чате с ботом.')}
+ catch(e){
+   if(!permissionDenied(e))return reply(note+' Отправка в Telegram не подтверждена.');
+   await s.put(k,{...await s.get(k),receiptDenied:true});
+   return Response.json({needsAccess:true,message:note+' Разрешите боту отправлять статус заказа.'},{headers});
+ }
  }
  async alarm(){
  const now=Date.now();

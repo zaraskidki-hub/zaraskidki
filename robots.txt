@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://istore82.ru/sitemap.xml
